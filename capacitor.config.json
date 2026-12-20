@@ -1,0 +1,15 @@
+{
+  "appId": "com.example.roomsim",
+  "appName": "Room Simulator",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#070810",
+    "allowsLinkPreview": false,
+    "scrollEnabled": false
+  }
+}

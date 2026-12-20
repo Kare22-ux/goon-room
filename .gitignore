@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+# iOS build output
+ios/App/build/
+ios/App/DerivedData/
+ios/App/Pods/
+ios/App/App/public/
+ios/App/CapApp-SPM/symlinks/
+ios/App/CapApp-SPM/.build/
+*.xcarchive
+*.ipa

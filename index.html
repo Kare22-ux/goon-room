@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#070810" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="Room Simulator — a private, ambient room with nine screens, posters and soft neon lighting. Load your own images and videos; nothing leaves your device."
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Room Sim" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <title>Room Simulator</title>
+  </head>
+  <body class="gate-open">
+    <canvas
+      id="scene"
+      aria-label="3D room with nine screens, four posters and interactive props. Drag to look around."
+    ></canvas>
+
+    <div id="video-host" class="video-host" aria-hidden="true"></div>
+
+    <div id="hud" class="hud">
+      <header id="hud-top" class="hud-top">
+        <div class="brand" aria-label="Room Simulator">
+          <span class="brand-mark" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </span>
+          <span class="brand-text">Room Simulator</span>
+        </div>
+
+        <nav class="hud-nav" aria-label="Room controls">
+          <button id="btn-media" class="hud-btn" type="button" aria-haspopup="dialog" aria-controls="panel-media" title="Media panel (M)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M8 14.5l2.8-3 2.4 2.5 1.7-1.8 3.1 3.2" /><circle cx="9" cy="9.2" r="1.2" /></svg>
+            <span class="btn-label">Media</span>
+            <kbd>M</kbd>
+          </button>
+          <button id="btn-lights" class="hud-btn" type="button" aria-haspopup="dialog" aria-controls="panel-lights" title="Lights panel (L)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="17" r="2" /></svg>
+            <span class="btn-label">Lights</span>
+            <kbd>L</kbd>
+          </button>
+          <button id="btn-help" class="hud-btn" type="button" aria-haspopup="dialog" aria-controls="panel-help" title="Help and touchables (?)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.9 2.1c-.9.6-1.5 1.1-1.5 2.1" /><circle cx="12" cy="16.9" r="0.6" fill="currentColor" stroke="none" /></svg>
+            <span class="btn-label">Help</span>
+            <kbd>?</kbd>
+          </button>
+          <button id="btn-fullscreen" class="hud-btn hud-btn-icon" type="button" aria-label="Toggle fullscreen" title="Fullscreen (F)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" /></svg>
+            <span class="btn-label sr-only">Fullscreen</span>
+          </button>
+          <button id="btn-xr" class="hud-btn hud-btn-icon" type="button" aria-label="Enter WebXR immersive VR" title="Enter WebXR" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5.6a2 2 0 0 1-2 2h-3.1l-2.2-2.6a1.5 1.5 0 0 0-2.4 0l-2.2 2.6H5.5a2 2 0 0 1-2-2z" /><circle cx="8" cy="12" r="1.4" /><circle cx="16" cy="12" r="1.4" /></svg>
+            <span class="btn-label">XR</span>
+          </button>
+          <button id="btn-vr" class="hud-btn hud-btn-accent" type="button" aria-pressed="false" title="Cardboard split-screen VR (V)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5.6a2 2 0 0 1-2 2h-3.1l-2.2-2.6a1.5 1.5 0 0 0-2.4 0l-2.2 2.6H5.5a2 2 0 0 1-2-2z" /><path d="M12 7.2v2.2" /></svg>
+            <span class="btn-label">Enter VR</span>
+            <kbd>V</kbd>
+          </button>
+        </nav>
+      </header>
+
+      <div id="center-dot" class="center-dot" aria-hidden="true"></div>
+
+      <div id="interact-label" class="interact-label" aria-hidden="true">
+        <span class="interact-dot"></span>
+        <span id="interact-label-text"></span>
+      </div>
+
+      <footer id="hud-bottom" class="hud-bottom">
+        <div class="hint-pill">
+          <span class="hint-fine">Drag to look · Scroll to zoom · Double-click a screen to lean in · Click a highlighted target to use it</span>
+          <span class="hint-coarse">Drag to look · Pinch to zoom · Tap to load · Double-tap to lean in</span>
+          <span class="hint-privacy">Files stay on this device</span>
+        </div>
+        <button id="btn-reset-view" class="hud-btn hud-btn-icon" type="button" aria-label="Reset view" title="Reset view (0)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1" /><path d="M5 4.5V8h3.5" /></svg>
+          <span class="btn-label">Reset view</span>
+        </button>
+      </footer>
+    </div>
+
+    <div id="panel-backdrop" class="panel-backdrop" aria-hidden="true"></div>
+
+    <section id="panel-media" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-media-title" aria-hidden="true" tabindex="-1">
+      <header class="panel-header">
+        <div>
+          <p class="eyebrow">Your room</p>
+          <h2 id="panel-media-title">Media</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-panel aria-label="Close media panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+      <div class="panel-body">
+        <div class="group">
+          <h3>Load media</h3>
+          <button id="media-choose" class="btn btn-primary btn-block" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M8 9l4-4 4 4M5 15.5v2.2A1.8 1.8 0 0 0 6.8 19.5h10.4a1.8 1.8 0 0 0 1.8-1.8v-2.2" /></svg>
+            Choose images or videos
+          </button>
+          <p class="note">Pick up to nine files at once. They fill empty screens first. You can also drag and drop files straight onto a screen or poster, or click an empty screen in the room.</p>
+          <button id="media-spread" class="btn btn-ghost btn-block" type="button">Spread files across all nine screens</button>
+        </div>
+
+        <div class="group">
+          <h3>Screen framing</h3>
+          <div class="segmented" role="radiogroup" aria-label="Screen framing">
+            <label><input type="radio" name="framing" value="fill" /><span>Fill</span></label>
+            <label><input type="radio" name="framing" value="whole" /><span>Whole picture</span></label>
+            <label><input type="radio" name="framing" value="threeAcross" /><span>Three across</span></label>
+          </div>
+          <p class="note" id="framing-note">Fill crops edges so every screen is covered. Three across repeats each row's first item on all three screens in that row.</p>
+        </div>
+
+        <div class="group">
+          <h3>Load from a link</h3>
+          <label class="field-label" for="media-url-input">Direct image or video URL</label>
+          <input id="media-url-input" class="text-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/clip.mp4" />
+          <div class="inline-row">
+            <label class="field-label sr-only" for="media-url-target">Place on</label>
+            <select id="media-url-target" class="select-input">
+              <option value="screen:0">Screen 1</option>
+              <option value="screen:1">Screen 2</option>
+              <option value="screen:2">Screen 3</option>
+              <option value="screen:3">Screen 4</option>
+              <option value="screen:4">Screen 5</option>
+              <option value="screen:5">Screen 6</option>
+              <option value="screen:6">Screen 7</option>
+              <option value="screen:7">Screen 8</option>
+              <option value="screen:8">Screen 9</option>
+              <option value="poster:0">Poster 1</option>
+              <option value="poster:1">Poster 2</option>
+              <option value="poster:2">Poster 3</option>
+              <option value="poster:3">Poster 4</option>
+            </select>
+            <button id="media-url-load" class="btn btn-ghost" type="button">Load link</button>
+          </div>
+          <p class="note">Your browser fetches the link directly from that host; nothing is sent through us. Some sites block embedding (CORS) — if a link fails, download the file and choose it from your device instead.</p>
+        </div>
+
+        <div class="group">
+          <h3>Screens</h3>
+          <div id="media-screen-list" class="item-list"></div>
+        </div>
+
+        <div class="group">
+          <h3>Poster frames</h3>
+          <div id="media-poster-list" class="item-list"></div>
+        </div>
+
+        <div class="group">
+          <h3>Sound</h3>
+          <label class="switch-row">
+            <span>
+              <strong>Play video sound</strong>
+              <small>Videos start muted. Turn this on after choosing a file to hear them.</small>
+            </span>
+            <input id="media-sound" class="switch-input" type="checkbox" />
+          </label>
+          <div class="field">
+            <div class="field-head"><label for="media-volume">Video volume</label><output id="media-volume-value">60%</output></div>
+            <input id="media-volume" type="range" min="0" max="1" step="0.01" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="vape-volume">Prop sound (inhale &amp; exhale)</label><output id="vape-volume-value">65%</output></div>
+            <input id="vape-volume" type="range" min="0" max="1" step="0.01" />
+          </div>
+        </div>
+
+        <div class="group group-quiet">
+          <button id="media-reset" class="btn btn-ghost btn-block" type="button">Put everything back as it was</button>
+          <p class="note">Clears every screen and poster, removes saved media from this browser and restores the original placeholder art. Your light and VR settings stay as they are.</p>
+        </div>
+
+        <p class="privacy-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg>
+          Nothing you load is uploaded or sent anywhere. Files stay in this browser.
+        </p>
+      </div>
+    </section>
+
+    <section id="panel-lights" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-lights-title" aria-hidden="true" tabindex="-1">
+      <header class="panel-header">
+        <div>
+          <p class="eyebrow">Atmosphere</p>
+          <h2 id="panel-lights-title">Lights &amp; effects</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-panel aria-label="Close lights panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+      <div class="panel-body">
+        <div class="group">
+          <h3>Ceiling LED strip</h3>
+          <label class="switch-row switch-row-compact">
+            <span><strong>LED colour</strong></span>
+            <input id="lights-led-color" class="color-input" type="color" value="#3fd8ff" aria-label="LED strip colour" />
+          </label>
+          <div class="field">
+            <div class="field-head"><label for="lights-led-brightness">LED brightness</label><output id="lights-led-brightness-value">70%</output></div>
+            <input id="lights-led-brightness" type="range" min="0" max="1" step="0.01" />
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Neon sign</h3>
+          <label class="switch-row switch-row-compact">
+            <span><strong>Neon colour</strong></span>
+            <input id="lights-neon-color" class="color-input" type="color" value="#ff4fb8" aria-label="Neon sign colour" />
+          </label>
+          <div class="field">
+            <div class="field-head"><label for="lights-neon-brightness">Neon brightness</label><output id="lights-neon-brightness-value">75%</output></div>
+            <input id="lights-neon-brightness" type="range" min="0" max="1" step="0.01" />
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>Screen glow &amp; haze</h3>
+          <div class="field">
+            <div class="field-head"><label for="lights-screen-glow">Screen glow</label><output id="lights-screen-glow-value">85%</output></div>
+            <input id="lights-screen-glow" type="range" min="0" max="1" step="0.01" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="lights-haze">Haze &amp; fog</label><output id="lights-haze-value">35%</output></div>
+            <input id="lights-haze" type="range" min="0" max="1" step="0.01" />
+          </div>
+          <p class="note">Screen glow samples the average colour of whatever is playing, so the room gently picks up your media's palette.</p>
+        </div>
+
+        <div class="group">
+          <h3>Comfort</h3>
+          <label class="switch-row">
+            <span>
+              <strong>No flicker or flashes</strong>
+              <small>Keeps LEDs, neon, glow and vapour completely steady. On by default and recommended.</small>
+            </span>
+            <input id="acc-calm" class="switch-input" type="checkbox" checked />
+          </label>
+          <label class="switch-row">
+            <span>
+              <strong>Low quality</strong>
+              <small>Turns off bloom and lowers resolution and haze particles for smoother performance on older devices.</small>
+            </span>
+            <input id="acc-low" class="switch-input" type="checkbox" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-help" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-help-title" aria-hidden="true" tabindex="-1">
+      <header class="panel-header">
+        <div>
+          <p class="eyebrow">Guide</p>
+          <h2 id="panel-help-title">Touchables &amp; controls</h2>
+        </div>
+        <button class="icon-btn" type="button" data-close-panel aria-label="Close help panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </header>
+      <div class="panel-body">
+        <div class="group">
+          <h3>Controls</h3>
+          <ul class="key-list">
+            <li><span>Look around</span><span><kbd>Drag</kbd> or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span></li>
+            <li><span>Zoom</span><span><kbd>Wheel</kbd> / pinch / <kbd>+</kbd> <kbd>−</kbd></span></li>
+            <li><span>Reset view</span><span><kbd>0</kbd> or <kbd>Home</kbd></span></li>
+            <li><span>Lean into a screen or poster</span><span><kbd>Double-click</kbd> / double-tap</span></li>
+            <li><span>Use the highlighted target</span><span><kbd>Click</kbd> / tap / <kbd>Enter</kbd> / <kbd>Space</kbd></span></li>
+            <li><span>Media panel</span><span><kbd>M</kbd></span></li>
+            <li><span>Lights panel</span><span><kbd>L</kbd></span></li>
+            <li><span>This guide</span><span><kbd>?</kbd></span></li>
+            <li><span>Fullscreen</span><span><kbd>F</kbd></span></li>
+            <li><span>Cardboard VR</span><span><kbd>V</kbd></span></li>
+            <li><span>Close panels &amp; VR</span><span><kbd>Esc</kbd></span></li>
+          </ul>
+          <p class="note">On touch screens, use the centre reticle: the highlighted target is what a tap or the on-screen button will use.</p>
+        </div>
+
+        <div class="group">
+          <h3>In this room</h3>
+          <div id="help-touchables" class="touchable-list"></div>
+        </div>
+
+        <div class="group">
+          <h3>Cardboard VR &amp; head tracking</h3>
+          <p class="note">Enter VR (V) for a split-screen view with lens distortion and two reticles. On iPhone, motion access is requested straight from the Enter VR tap, or later from “Enable motion” inside VR. If motion is declined or unavailable, drag to look around instead.</p>
+          <ul class="bullet-list">
+            <li>Look at a reticle target for about 1.5 seconds to activate it.</li>
+            <li>Adjust eye separation (IPD), lens distortion and head smoothing in the VR menu.</li>
+            <li>Recenter points the view back at the nine screens; the screen stays awake while VR is on.</li>
+            <li>Motion sensors and offline installs require HTTPS (or the installed app).</li>
+            <li>WebXR headsets get a native “XR” button when the browser supports it.</li>
+          </ul>
+        </div>
+
+        <div class="group">
+          <h3>Privacy</h3>
+          <p class="note">This app ships with neutral placeholder art only. Every image, video or link is something you choose. Files are kept in this browser's memory and IndexedDB and are never uploaded. You are responsible for the media you load.</p>
+        </div>
+
+        <div class="group group-quiet">
+          <h3>Start over</h3>
+          <button id="btn-reset-everything" class="btn btn-danger btn-block" type="button">Reset everything…</button>
+          <p class="note">Clears media, saved files, settings and the adult confirmation, then restarts the app.</p>
+        </div>
+      </div>
+    </section>
+
+    <div id="gate" class="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title" aria-describedby="gate-notice">
+      <div class="gate-card">
+        <p class="eyebrow">Room Simulator</p>
+        <h1 id="gate-title">Adults only <span>(18+)</span></h1>
+        <p class="gate-lead">Room Simulator is a private, ambient display space for adults aged 18 or older.</p>
+        <div id="gate-notice" class="notice">
+          <p><strong>No adult content is included.</strong> The app ships with neutral, abstract placeholder art.</p>
+          <p>It only displays images, videos and links that <em>you</em> choose. Nothing you load is uploaded, shared or sent anywhere — everything stays in this browser on your device.</p>
+          <p>You are responsible for the media you load and for following the laws that apply where you are.</p>
+        </div>
+        <label class="gate-check">
+          <input id="gate-check" type="checkbox" />
+          <span>I confirm that I am at least 18 years old and take responsibility for the media I load.</span>
+        </label>
+        <div class="gate-actions">
+          <button id="gate-enter" class="btn btn-primary" type="button" disabled>Enter the room</button>
+          <button id="gate-exit" class="btn btn-ghost" type="button">Exit</button>
+        </div>
+        <p id="gate-exit-note" class="gate-exit-note" role="status" hidden>Your browser would not let this tab close itself. Please close the tab or window to exit.</p>
+        <p class="gate-foot">Works offline after first load · Installable on iPhone and desktop</p>
+      </div>
+    </div>
+
+    <div id="modal-reset" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-reset-title" aria-hidden="true">
+      <div class="modal-card">
+        <p class="eyebrow">Start over</p>
+        <h2 id="modal-reset-title">Reset everything?</h2>
+        <p>This clears every screen and poster, deletes the media saved in this browser, resets all lights, sounds, framing and VR settings, and forgets your adult confirmation. This cannot be undone.</p>
+        <div class="modal-actions">
+          <button id="reset-cancel" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="reset-confirm" class="btn btn-danger" type="button">Reset everything</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>
+
+    <div id="vr-overlay" class="vr-overlay" aria-hidden="true">
+      <div class="vr-gaze-layer">
+        <div id="vr-reticle-left" class="vr-reticle" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <circle class="vr-ring-track" cx="32" cy="32" r="22" />
+            <circle id="vr-ring-progress-left" class="vr-ring-progress" cx="32" cy="32" r="22" transform="rotate(-90 32 32)" />
+          </svg>
+          <span class="vr-reticle-dot"></span>
+        </div>
+        <div id="vr-reticle-right" class="vr-reticle" aria-hidden="true">
+          <svg viewBox="0 0 64 64">
+            <circle class="vr-ring-track" cx="32" cy="32" r="22" />
+            <circle id="vr-ring-progress-right" class="vr-ring-progress" cx="32" cy="32" r="22" transform="rotate(-90 32 32)" />
+          </svg>
+          <span class="vr-reticle-dot"></span>
+        </div>
+        <div id="vr-gaze-label" class="vr-gaze-label" aria-live="polite"></div>
+      </div>
+
+      <div id="vr-message" class="vr-message" role="status"></div>
+      <div id="vr-landscape-hint" class="vr-landscape-hint" aria-hidden="true">Rotate to landscape for a wider split-screen view</div>
+      <div id="vr-xr-note" class="vr-xr-note">WebXR session active — take off the headset or use its menu to exit.</div>
+
+      <div id="vr-pick-prompt" class="vr-pick-prompt" aria-hidden="true">
+        <p id="vr-pick-label" class="vr-pick-label"></p>
+        <div class="vr-pick-actions">
+          <button id="vr-pick-confirm" class="btn btn-primary" type="button">Choose file</button>
+          <button id="vr-pick-cancel" class="btn btn-ghost" type="button">Cancel</button>
+        </div>
+        <p class="vr-pick-hint">The picker opens on this device. The file never leaves it.</p>
+      </div>
+
+      <div class="vr-menu" role="group" aria-label="VR controls">
+        <div class="vr-menu-row">
+          <button id="vr-motion" class="btn btn-small btn-ghost" type="button">Enable motion</button>
+          <button id="vr-recenter" class="btn btn-small btn-ghost" type="button">Recenter</button>
+          <button id="vr-exit" class="btn btn-small btn-primary" type="button">Exit VR</button>
+        </div>
+        <div class="vr-menu-row vr-sliders">
+          <label class="vr-slider">
+            <span>Eye separation <output id="vr-ipd-value">63 mm</output></span>
+            <input id="vr-ipd" type="range" min="55" max="72" step="1" value="63" />
+          </label>
+          <label class="vr-slider">
+            <span>Lens distortion <output id="vr-distortion-value">18%</output></span>
+            <input id="vr-distortion" type="range" min="0" max="0.6" step="0.01" value="0.18" />
+          </label>
+          <label class="vr-slider">
+            <span>Head smoothing <output id="vr-smoothing-value">55%</output></span>
+            <input id="vr-smoothing" type="range" min="0" max="1" step="0.01" value="0.55" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div id="fatal" class="fatal" role="alert" hidden></div>
+
+    <input id="media-file-input" type="file" accept="image/*,video/*" multiple hidden />
+
+    <noscript>
+      <div class="fatal">Room Simulator needs JavaScript and WebGL to run. Please enable JavaScript and reload.</div>
+    </noscript>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

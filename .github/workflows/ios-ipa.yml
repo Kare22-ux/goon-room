@@ -1,0 +1,77 @@
+name: Build unsigned iOS IPA
+
+# Produces an unsigned RoomSimulator.ipa artifact that can be sideloaded from
+# Windows with Sideloadly (see README: "Install the .ipa on iPhone from Windows").
+# No Apple Developer account or signing certificates are needed for this build.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Sync Capacitor iOS project
+        run: npx cap sync ios
+
+      - name: Archive (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/RoomSimulator.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            archive
+
+      - name: Package RoomSimulator.ipa
+        run: |
+          set -euo pipefail
+          APP_PATH="$RUNNER_TEMP/RoomSimulator.xcarchive/Products/Applications/App.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "App.app was not found in the archive. Archive products:" >&2
+            ls -R "$RUNNER_TEMP/RoomSimulator.xcarchive/Products" >&2
+            exit 1
+          fi
+          rm -rf "$RUNNER_TEMP/ipa"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/ipa/Payload/RoomSimulator.app"
+          cd "$RUNNER_TEMP/ipa"
+          zip -qry "$GITHUB_WORKSPACE/RoomSimulator.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/RoomSimulator.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RoomSimulator-ipa
+          path: RoomSimulator.ipa
+          if-no-files-found: error
+          retention-days: 14
