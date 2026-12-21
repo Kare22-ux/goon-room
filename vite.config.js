@@ -44,13 +44,13 @@ function serviceWorkerPlugin() {
       const version = hash.digest('hex').slice(0, 12);
       const precache = ['./', ...files.map((rel) => `./${rel}`)];
       const sw = template
-        .replaceAll("'__CACHE_NAME__'", JSON.stringify(`roomsim-${version}`))
+        .replaceAll("'__CACHE_NAME__'", JSON.stringify(`roomsim-v2-${version}`))
         .replaceAll('__PRECACHE__', JSON.stringify(precache, null, 2));
       if (sw.includes('__PRECACHE__') || sw.includes('__CACHE_NAME__')) {
         throw new Error('Service worker template still contains unreplaced placeholders.');
       }
       await writeFile(path.join(outDir, 'sw.js'), sw, 'utf8');
-      console.log(`[sw] dist/sw.js  cache=roomsim-${version}  precache=${precache.length} files`);
+      console.log(`[sw] dist/sw.js  cache=roomsim-v2-${version}  precache=${precache.length} files`);
     },
   };
 }
