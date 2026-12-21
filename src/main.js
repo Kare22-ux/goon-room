@@ -38,13 +38,29 @@ function boot() {
   const canvas = document.getElementById('scene');
   if (!canvas) throw new Error('The scene canvas is missing.');
 
+  const isAppleMobile =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
   const bus = new EventBus();
   const settings = new Settings(bus);
   const db = new MediaDB();
   const audio = new AudioEngine();
 
-  const sceneManager = new SceneManager({ canvas, bus, settings });
+  const sceneManager = new SceneManager({ canvas, bus, settings, isAppleMobile });
   const cameraRig = new CameraRig({ camera: sceneManager.camera, domElement: canvas, bus, settings });
+  sceneManager.cameraRig = cameraRig;
+
+  const media = new MediaManager({
+    scene: sceneManager.scene,
+    bus,
+    settings,
+    db,
+    renderer: sceneManager.renderer,
+    domElement: canvas,
+  });
+  const props = new Props({ scene: sceneManager.scene, bus, settings, audio, cameraRig });
+  const lighting = new Lighting({ scene: sceneManager.scene, bus, settings, renderer: sceneManager.renderer });
   const vrMode = new VRMode({
     scene: sceneManager.scene,
     renderer: sceneManager.renderer,
@@ -52,20 +68,12 @@ function boot() {
     cameraRig,
     bus,
     settings,
+    media,
+    audio,
+    isAppleMobile,
   });
-  const interaction = new Interaction({ scene: sceneManager.scene, cameraRig, vrMode, bus });
-  const media = new MediaManager({
-    scene: sceneManager.scene,
-    bus,
-    settings,
-    db,
-    renderer: sceneManager.renderer,
-    cameraRig,
-    domElement: canvas,
-  });
-  const props = new Props({ scene: sceneManager.scene, bus, settings, audio, cameraRig });
-  const lighting = new Lighting({ scene: sceneManager.scene, bus, settings });
-  const ui = new UI({ bus, settings, interaction, vrMode, media, cameraRig });
+  const interaction = new Interaction({ vrMode, bus });
+  const ui = new UI({ bus, settings, vrMode, media, cameraRig });
 
   vrMode.init();
   ui.init();
@@ -127,13 +135,13 @@ function boot() {
     const elapsed = now / 1000;
 
     try {
-      cameraRig.update(dt);
+      cameraRig.update(dt, elapsed);
       vrMode.update(dt, elapsed);
       props.update(dt, elapsed);
       lighting.update(dt, elapsed);
       interaction.update(dt);
       media.update(dt);
-      if (!vrMode.render(dt)) sceneManager.renderNormal(dt);
+      if (!vrMode.render(dt)) sceneManager.renderNormal(dt, elapsed);
     } catch (error) {
       console.error('[main] frame failed', error);
     }
