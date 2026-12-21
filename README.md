@@ -35,79 +35,94 @@ Other scripts:
 
 ### Look around
 
+The room itself is view-only — nothing in the 3D scene is clickable. Look around a full 360° and tilt about ±70°:
+
 | Action | Mouse / keyboard | Touch |
 | --- | --- | --- |
 | Look around | Drag, or arrow keys | Drag |
-| Zoom (field of view) | Mouse wheel, `+` / `-` | Pinch |
-| Lean in on a screen or poster | Double-click it | Double-tap it |
-| Reset the view | `0`, `Home`, or **Reset view** | **Reset view** button |
-| Activate the highlighted target | Click, or `Enter` / `Space` | Tap |
-| Media panel | `M` | **Media** button |
-| Lights panel | `L` | **Lights** button |
-| Help overlay | `?` | **Help** button |
-| Fullscreen | `F` | Expand button |
-| Enter / exit VR | `V` | **Enter VR** button |
+| Zoom (field of view 18–90°) | Mouse wheel (zooms toward the cursor), `+` / `-` | Pinch, or the HUD zoom icons |
+| Reset the view | `0` or `Home` | — |
+| Main menu (media, volume, VR) | `M`, or the ⋮ icon | **⋮** icon |
+| Options (lights, haze, props, comfort) | `L`, or the sliders icon | **Options** icon |
+| Vape | The vape icon | **Vape** icon |
+| Zoom in / out | `+` / `-`, or the HUD icons | HUD icons |
+| Help | `?` | **?** inside the main menu |
+| Fullscreen | `F` | Button in the main menu |
+| Enter / exit VR | `V` | Switch in the main menu |
 | Close any panel, modal or VR | `Esc` | Close button / backdrop |
 
-A target is highlighted when the pointer is over it or when it sits under the centre dot; the label next to the dot tells you what a tap or `Enter` will do. The camera is fixed at the centre of the room and only rotates, with smooth damping and gentle pitch limits.
+While watching, only a small semi-transparent icon stack on the right is visible (vape, zoom in, zoom out, options, main menu — from top to bottom). The icons fade out after about 3 seconds of inactivity and come back on any pointer, touch, key or wheel activity. Panels slide in from the right and close with `Esc`, their close button or a click on the backdrop.
 
-### Media
+The camera breathes gently (a slow 5–6 s cycle with a longer exhale, tiny height and pitch changes and occasional re-settling) and the foreground body rises and falls in sync. **Options → Natural movement** turns this off, and it also pauses in VR and when your system asks for reduced motion.
 
-- **Tap or click an empty screen or poster** to open the file picker (`image/*,video/*`).
-- **Drag and drop** image or video files straight onto a screen or poster.
-- **Media panel → Choose images or videos**: pick up to nine files at once; they fill empty screens first, then replace from the start. In *Three across* mode up to three files fill the three rows.
-- **Spread files across all nine screens** repeats the current files to fill the wall.
-- **Load from a link**: paste a direct image or video URL (`https://…`) and pick a screen or poster. Your browser fetches the URL directly from that host; some hosts block embedding (CORS) — if a link fails, download the file and choose it from your device instead.
-- **Screen framing**
-  - *Fill* — cover the screen, cropping if needed.
-  - *Whole picture* — fit the whole image/video inside the screen.
-  - *Three across* — each row of three screens shows that row's first item, tiled edge to edge. Loading or clearing one screen in a row updates all three.
-- Per-screen and per-poster **Clear** buttons, **Put everything back as it was** (clears every screen and poster and restores the placeholder art; lights and VR settings stay), and video **sound on/off**, **volume** and **prop sound** sliders.
+### Media — the main menu
+
+Open the **Main menu** (`M` or ⋮). It is the only place where monitors, posters and sound are configured:
+
+- **Monitors (1–9)** — one row per screen, in the room's layout: 1 Far-left (portrait), 2 Upper-left, 3 Lower-left, 4 Centre, 5 Upper-right, 6 Lower-right, 7 Far-right (portrait), 8 Wall left, 9 Wall right.
+  - Thumbnail, name and **Choose…** / **Clear** (or drag image/video files straight onto a row).
+  - **On / Off** power (off screens pause their video and show dark glass with a dim standby LED), **Mute**, a per-screen **volume** slider, and framing **Fill / Whole**.
+- **Poster slots (P1–P4)** — one row per poster with thumbnail, **Choose…** / **Clear**, or drop a file on the row.
+- **Load files…** picks several files at once; they fill empty monitors first, then replace from the start.
+- **Spread across monitors** repeats the current files to fill all nine screens; **Mirror rows** makes each monitor show the file loaded on its row's first slot (Far-left feeds the whole left cluster, Upper-left the lower-left screen, Centre both right-hand screens and Far-right the far-right one; the two wall screens mirror each other).
+- **Load from a link** — paste a direct image or video URL (`https://…`) and choose which monitor or poster it loads onto. Your browser fetches the URL directly from that host; some hosts block embedding (CORS) — if a link fails, download the file and choose it from your device instead.
+- **Play video sound**, **Master volume**, **Mute all video sound** and the **Vape & prop volume** slider. Videos start muted until you switch *Play video sound* on. Each screen's own volume is multiplied by the master volume.
+- **Enter VR** switch (same as `V`), **Eye separation (IPD)** 55–72 mm and **Head smoothing**, an **Enter XR** button when the browser supports WebXR, **Fullscreen**, **Help**, **Restore placeholder art** (clears every monitor and poster but keeps your lighting and VR settings) and **Reset everything…**.
+
+Per-screen power, mute, volume and framing are saved with the rest of the settings and restored on the next visit.
 
 Images use `THREE.Texture`, videos use `THREE.VideoTexture` driven by a hidden looping, muted, inline `<video>` element that starts after your first interaction. Replaced textures and videos are disposed properly.
 
-### Lights and effects
+### Options — lights, haze, props and comfort
 
-Open **Lights** (`L`) to change:
+Open **Options** (`L` or the sliders icon):
 
-- Ceiling LED strip **colour** and **brightness**
-- Neon sign **colour** and **brightness**
-- **Screen glow** — point lights in front of the screens follow the average colour of whatever is playing (re-sampled periodically for videos)
-- **Haze density** — fog plus soft drifting particles
-- **No flicker or flashes** (on by default) — disables all flicker and sudden brightness changes, keeps the vape vapour calm and keeps the view still when you use the vape
-- **Low quality** — turns off bloom, lowers the pixel ratio and particle count (for older phones)
+- **Pink LED strips** — colour and brightness. Two strips follow these settings: the line along the wall/ceiling edge and the strip under the desk's front edge (emissive meshes plus cheap fill lights).
+- **Neon sign** — colour and brightness.
+- **Screen glow** — point lights in front of the monitors follow the average colour of whatever is playing (re-sampled periodically for videos) and tint the haze.
+- **Haze amount** 0–100 % (default 35 %) and **Haze colour**. Haze is built from soft additive sprites in three height layers (thickest near the ceiling LED line), each at 3–12 % opacity, drifting slowly with time-based noise and fading smoothly in and out. It tints toward the nearest light colour (LED strip, neon, fairy lights, strongest screen).
+- **Room props** — Ceiling fan, Corner lamp, Window blind open and Radio switches.
+- **Natural movement** (on by default) — subtle camera breathing (5–6 s cycle, a few millimetres of height, a fraction of a degree of pitch, longer exhale, occasional re-settling) with the foreground body moving in sync.
+- **No flicker or flashes** (calm mode, off by default) — keeps LEDs, neon, screen glow, haze drift and the vape completely steady with no pulsing, grain or flicker, and slows the camera.
+- **Low quality** — turns off bloom and desk reflections, lowers the pixel ratio, light count and haze sprite count (for older phones).
 
-Bloom is done with `EffectComposer` + `UnrealBloomPass`, so emissive surfaces glow softly.
+Bloom (`UnrealBloomPass`, then `OutputPass`) is tuned soft, followed by a light vignette and very subtle film grain (off in calm mode). On desktop the glossy desk top is a low-resolution `Reflector` under a translucent clearcoat layer, and it falls back to baked environment reflections in *Low quality* and on iPhone.
 
-### Props
+### Vape and other props
 
-Every prop is a regular interactable: hover/target it and click, tap, press `Enter`/`Space`, or dwell on it in VR.
+Nothing in the room is clickable; props are switched from the HUD icons or the Options panel:
 
 | Prop | Where | What it does |
 | --- | --- | --- |
-| **Vape** | Small table on the right | Soft synthesised inhale, the camera eases toward it (skipped in calm mode), then a gentle vapour cloud drifts up and dissolves into the haze. Short cooldown; volume follows the *Prop sound* slider. |
-| **Ceiling fan** | Ceiling | Toggle the spin and a soft looped hum. |
-| **Desk lamp** | Sideboard on the left | Toggle its warm light and glow. |
-| **Window blind** | Left wall | Open or close the slats with a short rattle. |
-| **Radio** | Beside the lamp | Play or stop a quiet ambient loop with a relay click. |
+| **Vape** | On the desk, next to the keyboard | The **vape icon** (or the VR head gesture below) is the only trigger. Its tip glows warm while inhaling with a soft synthesised inhale (volume follows the *Vape & prop volume* slider), the camera's breathing deepens, and a pink-white low-opacity cloud drifts forward/up from below the view, expands, thins and blends into the haze over about 8 seconds. Cooldown about 3 seconds. |
+| **Ceiling fan** | Ceiling | Toggle the spin and a soft looped hum (Options). |
+| **Corner lamp** | On the cabinet, left side | Toggle its warm light and glow (Options). |
+| **Window blind** | Window wall | Open or close the slats with a short rattle (Options). |
+| **Radio** | On the cabinet, left side | Play or stop a quiet ambient loop with a relay click (Options). |
 
-The **Help** overlay (`?`) lists every touchable item and all controls.
+The vape smoking cloud is slower and fainter in calm mode and works in VR as well.
 
 ### VR split-screen
 
-Press `V` or **Enter VR**:
+Press `V` or flip the **Enter VR** switch in the main menu:
 
-- Side-by-side stereoscopic rendering for Cardboard-style viewers: two eye cameras, adjustable **eye separation** (55–72 mm, default 63 mm) and optional **lens distortion** (barrel distortion, chromatic aberration and vignette, 0–60 %) plus **head smoothing**.
-- All 2D UI is hidden except a small gaze menu at the bottom (motion, recenter, exit, three sliders) and gaze reticles at each eye's centre. **Hold your gaze on a highlighted target for about 1.5 seconds** to activate it. When an empty screen is chosen, a small card asks you to tap **Choose file**, because the file picker must be opened from a real tap.
-- **Head tracking** uses `DeviceOrientationEvent` (alpha/beta/gamma → camera quaternion, rotation only, with recentering). On iPhone/iPad the motion permission is requested **directly from the Enter VR / Enable motion tap**. If motion is denied or unavailable, the app shows a friendly message and you drag to look instead. On desktop, drag to simulate head movement.
-- **Recenter** turns the view back to the default direction; a "Rotate to landscape" hint appears in portrait; a Screen Wake Lock keeps the phone awake while VR is active; fullscreen is requested when available.
-- If the browser supports **WebXR**, an **Enter XR** button appears in the top bar and hands rendering to the native headset session.
+- **Flat side-by-side stereoscopic view** for Cardboard-style viewers: two eye cameras, adjustable **Eye separation (IPD)** (55–72 mm, default 63 mm) and **Head smoothing** in the main menu. There is **no lens distortion** — each eye gets a 1:1 pass-through of its rendered half of the screen.
+- Entering VR hides all 2D UI. The only interface is a small **3D HUD** drawn on canvas-textured planes about **1.1 m ahead** and roughly **25° below the horizon**, slowly following your yaw: a bottom bar with **zoom −, zoom +, Menu and Vape** (plus a volume/vape status readout), and an expandable **VR menu** with every monitor slot (name, **On/Off**, **Clear**, and **Choose…** where file picking is allowed), a **Sound** toggle, **Master volume** (− / + in 5 % steps or the slider bar), **Recenter**, the motion permission button and **VR OFF**.
+- A **head dot** sits at the centre of each eye. Gaze at a HUD control: a thin ring fills while you hold for about **1 second** to press it. The volume − / + buttons repeat every 0.5 s while you keep holding, and the slider follows your gaze directly. Only the HUD is ever interactive — you are not pointing at the room.
+- **Head gestures**, measured from the Recenter-forward direction:
+  - Turn about **110° right and hold 0.5 s** to open the VR menu; turning back to within about **60°** of the front closes it.
+  - Turn about **100° left and hold 0.5 s** to take **one vape pull** (same cooldown). It does not fire while the menu is open, during the vape cooldown, or for 1 s after Recenter.
+  - While charging, a thin pink glow pulses around the screen edge, and a short tick sounds when it fires.
+- **Head tracking** uses `DeviceOrientationEvent` (alpha/beta/gamma → camera quaternion, yaw recentering, smoothed with the 180° wrap handled), plus **drag to look** as a fallback on desktop, or when motion is denied or unavailable. On iPhone/iPad the motion permission is requested **directly from the Enter VR tap** — or later from the in-VR motion button if the first attempt was missed.
+- **Recenter** resets the view forward; a "rotate to landscape" hint appears in portrait; a Screen Wake Lock keeps the phone awake; fullscreen and landscape lock are requested when available.
+- On iPhone VR, in-VR file picking is disabled: the menu lists each monitor's name with **Clear** and **On/Off** only — load files from the main menu outside VR. On desktop VR, **Choose…** opens the normal file dialog and you lower your gaze back to the HUD afterwards.
+- If the browser supports **WebXR**, **Enter XR** appears in the main menu and hands rendering to the native headset session.
 
 ### Settings and persistence
 
-- Settings (lights, volumes, framing, calm/low quality, VR options, props, layout) are saved to `localStorage` under `roomsim:settings:v1`; the 18+ confirmation is stored under `roomsim:adults-confirmed:v1`.
+- Settings (lights, haze colour, screen glow, volumes, per-screen power / mute / volume / framing, natural movement, calm mode, low quality, IPD, head smoothing, props, layout) are saved to `localStorage` under `roomsim:settings:v1`; the 18+ confirmation is stored under `roomsim:adults-confirmed:v1`.
 - Chosen files are stored as blobs in **IndexedDB** (`roomsim-media` → `files`) so the room comes back after a reload; missing or unreachable items are skipped with a notice.
-- **Help → Reset everything…** clears every screen and poster, deletes saved files from IndexedDB, resets all settings, forgets the adult confirmation and reloads the app.
+- **Reset everything…** (in the main menu and Help) clears every monitor and poster, deletes saved files from IndexedDB, resets all settings, forgets the adult confirmation and reloads the app.
 
 ### Privacy
 
@@ -119,15 +134,16 @@ Press `V` or **Enter VR**:
 
 ## Testing checklist
 
-1. **Room, camera, gate** — `npm run dev`, open the URL. The 18+ gate blocks the room; **Enter the room** stays disabled until the checkbox is ticked; **Exit** tries to close the tab and explains if it cannot. After entering: dim room, nine screens, four posters, neon sign, lamp, radio, fan, vape table, HUD. Drag / arrow keys look around, wheel / `+` `-` zoom, `0` resets, double-click a screen leans in. Reload: the gate stays dismissed.
-2. **Media** — click the centre screen → pick 2–3 images and a video (or drag files from the file manager onto a screen). Check the screens light up and the room glow tint follows the media. Press `M`: rows show each screen/poster and its file; try framing *Fill / Whole picture / Three across*; **Spread files across all nine screens**; per-row **Clear**; load a direct URL; try a bad URL (toast explains). Reload: layout and files are restored.
-3. **Lights and effects** — press `L`: change LED/neon colours and brightness, screen glow, haze; toggle *Low quality* (bloom disappears, image gets crisper); *No flicker or flashes* is on by default. Reload: settings persist.
-4. **Props** — click the radio, lamp, blinds, fan and vape. The vape plays a soft inhale, eases the camera, shows a drifting cloud and cools down; with *No flicker or flashes* on, the camera stays still and the cloud is calmer. Press `?`: the help overlay lists 18 touchables and every control.
-5. **VR and gyro** — press `V`: split-screen with barrel distortion; both reticles; gaze at a screen for ~1.5 s to fill the ring and open the pick prompt; adjust eye separation, distortion and smoothing in the VR menu; drag the view, press **Recenter**, press **Exit VR** or `Esc`. On a phone (HTTPS), tap **Enter VR** and allow motion; if you deny, drag-look still works. In portrait, the rotate hint appears.
-6. **PWA and offline** — run `npm run build && npm run preview`, open in Chrome/Edge, wait a moment and reload: DevTools → Application → Service workers shows `sw.js` activated and a `roomsim-…` cache. Tick *Offline* in DevTools → Network and reload: the app still starts from the cache. On iPhone: Safari → Share → **Add to Home Screen**, launch from the icon (no browser chrome).
-7. **Reset** — *Media → Put everything back as it was*: placeholder art returns and the toast confirms. *Help → Reset everything… → Reset everything*: the app reloads to the 18+ gate and `localStorage` / IndexedDB are empty.
+1. **Room, camera, gate** — `npm run dev`, open the URL. The 18+ gate blocks the room; **Enter the room** stays disabled until the checkbox is ticked; **Exit** tries to close the tab and explains if it cannot. After entering: dim pink room, seven desk monitors (two portrait at the ends, stacked pairs, one centre) plus two wall screens, posters, neon sign, fairy lights, shelf and plant, blinds, rug, glossy pink-white desk with keyboard, mouse, drink, USB stick, speaker, notebook and pen, a corner lamp and radio on the cabinet, ceiling fan, and the foreground sweatpants legs with pink socks on the desk edge. Drag / arrow keys look a full 360° and ±70°, wheel / `+` `-` / pinch zoom toward the cursor, `0` resets, gentle breathing is visible. Nothing in the room reacts to clicks or taps. Reload: the gate stays dismissed.
+2. **HUD and panels** — only the right-side icon stack (vape, zoom in, zoom out, options, main menu) is visible; it fades after ~3 s and returns on any input. Click the icons or press `M`, `L`, `?`, `F`, `V`, `Esc`; panels slide in from the right and close on `Esc`, the close button or the backdrop.
+3. **Main menu and media** — press `M`: nine monitor rows and four poster rows show thumbnails, names, **Choose…** / **Clear**; drop files onto a row; toggle **On/Off** (video pauses, standby LED), **Mute**, per-screen volume and **Fill / Whole**; try **Load files…** with several files, **Spread across monitors**, **Mirror rows**, **Load from a link** (bad URL shows a toast); check the room glow follows the media. Reload: rows, files, power, volume, mute and framing are restored.
+4. **Options** — press `L`: change LED and neon colours/brightness, screen glow, haze amount and haze colour; toggle the fan, corner lamp, window blind and radio; toggle **Natural movement** (breathing stops), **No flicker or flashes** (steady lights, no grain) and **Low quality** (bloom and desk mirror gone, fewer lights/sprites). Reload: settings persist.
+5. **Vape** — click the vape icon: the button dims/cools down for ~3 s, the tip glows warm, there is a soft inhale, breathing deepens and a pink-white cloud drifts forward/up and dissolves into the haze. Clicking again during the cooldown does nothing. In calm mode the cloud is calmer.
+6. **VR and gestures** — press `V` or the **Enter VR** switch: flat split-screen (no distortion), only the 3D HUD floating below the centre of view, head dot at each eye. Look down at the HUD and hold on **MENU** ~1 s (thin ring fills) — the VR menu opens; try **On/Off**, **Clear**, **Choose…** (desktop), sound toggle, volume − / + (repeat while held) and the volume slider, **Recenter**, motion button and **VR OFF**. Turn right ~110° and hold 0.5 s to open the menu by gesture, turn back to close it; turn left ~100° and hold 0.5 s for one vape pull (blocked while the menu is open, during cooldown, and for 1 s after Recenter) with a screen-edge glow while charging and a tick when it fires. Drag to look works as fallback; `Esc` leaves VR. On a phone (HTTPS), tapping **Enter VR** asks for motion permission; denying it still allows drag-look.
+7. **PWA and offline** — run `npm run build && npm run preview`, open in Chrome/Edge, wait a moment and reload: DevTools → Application → Service workers shows `sw.js` activated and a `roomsim-v2-…` cache. Tick *Offline* in DevTools → Network and reload: the app still starts from the cache. On iPhone: Safari → Share → **Add to Home Screen**, launch from the icon (no browser chrome).
+8. **Reset** — *Main menu → Restore placeholder art*: placeholder art returns and the toast confirms. *Reset everything… → Reset everything*: the app reloads to the 18+ gate and `localStorage` / IndexedDB are empty.
 
-Verified in desktop Chromium (headless Chrome) for steps 1–6; real gyroscope, iPhone Safari, file pickers and WebXR need a physical device/headset.
+Verified in desktop Chromium (headless Chrome, software WebGL) for steps 1–8: gate flow, HUD/panels, row controls and persistence, vape cooldown, VR split-screen, gaze dwell on the HUD, gesture open/close and vape gesture; real gyroscope, iPhone Safari, native file pickers and WebXR need a physical device/headset.
 
 ---
 
@@ -234,27 +250,29 @@ The IPA from the workflow is **unsigned** (Personal Team only, no Apple Develope
 ## Project structure
 
 ```text
-index.html                  App shell: canvas, HUD, panels, gate, VR overlay
+index.html                  App shell: canvas, gate, icon stack, slide-in panels, VR overlay/HUD, modal
 public/
   manifest.webmanifest      PWA manifest (standalone, landscape, #070810)
   icons/                    Original PNG icons (192, 512, maskable, Apple touch, favicon)
-  sw.js                     (template) service worker — filled with the precache list at build
 src/
   main.js                   Boot + frame loop (camera, VR, props, lighting, interaction, media)
-  constants.js              Room, screen grid, posters, neon, window geometry
+  constants.js              Room, desk layout (monitors 1–9, posters, props on desk), door, window, shelf, cabinet
   EventBus.js               Tiny pub/sub used for all module communication
-  Settings.js               Defaults, validation, persistence (localStorage), reset
+  Settings.js               Defaults, validation, migration, persistence (localStorage), per-screen state, reset
   MediaDB.js                IndexedDB blob store for chosen files
-  MediaManager.js           Files/URLs, textures and videos, framing, restore, colour sampling
-  Scene.js                  Renderer, camera, room build, EffectComposer + bloom
-  CameraRig.js              Drag/keys/wheel/pinch look, zoom, lean-in and peek animations
-  Lighting.js               LED strip, neon sign, fog, haze particles, screen glow lights
-  Interaction.js            Raycast targeting, highlights, labels, Enter/Space, VR gaze dwell
-  Props.js + props/         Vape, ceiling fan, desk lamp, window blind, radio
-  VRMode.js                 SBS stereo, lens distortion, gyro/WebXR, wake lock, gaze reticle
+  MediaManager.js           Files/URLs, nine screen slots (placeholder art, power, mute, volume, framing), restore, colour sampling
+  Scene.js                  Renderer, camera, room build (walls, floor, rug, posters, neon, fairy lights, shelf, cabinet, chair), EffectComposer + bloom
+  DeskScene.js              Glossy desk with Reflector + overlay, keyboard, mouse, drink, USB stick, speaker, foreground legs/socks/notebook/armrest
+  MonitorFactory.js         Reusable monitor builder: thin bezel, housing, stand or wall bracket, LED, glass, picture, light spill
+  CameraRig.js              Drag/keys/wheel/pinch look (full 360° yaw, ±70° pitch), cursor-centred zoom, breathing, vape easing
+  Lighting.js               Pink LED strips, neon glow, fog, layered smoke haze, screen glow lights, PMREM environment
+  Interaction.js            VR-only gaze: HUD hit-testing, 1 s dwell, 0.5 s volume repeat, slider follow
+  Props.js + props/         Vape (on the desk), ceiling fan, corner lamp (on cabinet), window blind, radio
+  VRMode.js                 Flat SBS stereo (no distortion), 3D HUD, gaze reticle, head gestures, gyro/WebXR, wake lock
   AudioEngine.js            Web Audio synthesised sounds (inhale, click, relay, blind, hum, radio)
-  UI.js                     Gate, HUD, panels, help, toasts, modal, VR mirroring, hotkeys
-  styles.css                Design system, responsive + safe-area layout, VR overlay
+  UI.js                     Gate, icon stack, main menu + options + help panels, toasts, modal, VR mirroring, hotkeys
+  styles.css                Design system, responsive + safe-area layout, VR overlay/glow
+  pwa/service-worker.js     (template) service worker — filled with the precache list at build
   utils/                    math, dom and procedural canvas textures
 scripts/generate-icons.mjs  Dependency-free PNG generator (PWA icons, iOS icon + splash)
 ios/                        Capacitor 9 iOS project (SwiftUI + SPM)
@@ -266,11 +284,12 @@ capacitor.config.json       Capacitor config (com.example.roomsim, webDir dist, 
 
 ### How it fits together
 
-- Modules never reach into each other's DOM; they talk through `EventBus` (`settings:changed`, `media:changed`, `media:screenColor`, `interact:register`, `interact:label`, `interact:activate`, `vr:changed`, `ui:toast`, `app:resetEverything`, …).
+- Modules talk through `EventBus` (`settings:changed`, `media:changed`, `media:screenColor`, `scene:resize`, `vape:pull`, `vape:triggered`, `vr:changed`, `vr:xrSupport`, `ui:toast`, `app:resetEverything`, …) rather than reaching into each other's DOM.
 - `Settings` is the single source of truth for persisted state; UI controls write through `settings.set(path, value)` and re-sync from `settings:changed`.
-- Screens are emissive materials; `MediaManager` samples each screen's average colour (periodically for video) and `Lighting` moves the matching glow light. In *No flicker or flashes* mode brightness changes are slow and never sudden.
-- `VRMode.render(dt)` takes over the frame in VR: two eye cameras render to linear half-float targets, then a fullscreen shader applies lens distortion, chromatic aberration and vignette into each half of the canvas. WebXR sessions use the renderer's own XR path.
-- The service worker is generated at build time by a small Vite plugin that injects the cache name and the list of hashed files from the bundle, so offline works after the very first load and each new build gets a fresh cache.
+- `Scene` builds the room and the nine monitor slots with `MonitorFactory` (each slot is a power group plus an on/off glass pair with its own picture material); `MediaManager` assigns canvas/video textures per slot, keeps placeholder art when a slot is empty or powered off, and samples each screen's average colour. In *No flicker or flashes* mode brightness changes are slow and never sudden.
+- `DeskScene` and `Props` are static: the room has no clickable objects; the only room-level triggers are the icon stack, hotkeys, and (in VR) head gestures. The foreground body group follows the camera's breathing lift.
+- `VRMode.render(dt)` takes over the frame in VR: two eye cameras render to linear half-float targets, then a pass-through shader tone-maps and writes each half of the canvas flat (no distortion). The 3D HUD is a pair of canvas-texture planes that slowly follow the head's yaw; `Interaction` raycasts the view centre against their invisible hit planes and feeds `VRMode.setGaze`, which draws the head dot and progress ring in each eye. WebXR sessions use the renderer's own XR path.
+- The service worker is generated at build time by a small Vite plugin that injects the cache name (`roomsim-v2-<hash>`) and the list of hashed files from the bundle, so offline works after the very first load and each new build gets a fresh cache.
 
 ## Browser support
 
