@@ -1,58 +1,47 @@
 import * as THREE from 'three';
+import { CABINET } from '../constants.js';
 import { damp } from '../utils/math.js';
-import { hitBox, propBox, propCylinder } from './common.js';
+import { propBox, propCylinder } from './common.js';
 
-const ROOT_POS = new THREE.Vector3(-2.4, 0, -3.0);
-const LAMP_X = -0.27;
-const LIGHT_BASE = 5.2;
+// Cabinet sits against the left wall near the front corner, front facing the room.
+const ROOT_X = CABINET.x + 0.02;
+const ROOT_Z = CABINET.z;
+const LAMP_X = -0.16;
+const LAMP_Z = 0.04;
+const LIGHT_BASE = 3.4;
 
 /**
- * Console cabinet with a warm desk lamp. The lamp casts a real point light and
- * its shade/bulb glow eases between on and off with no flicker.
+ * Console cabinet with a warm lamp, tucked into the front-left corner. Pure
+ * decoration: the lamp casts a real point light and its glow eases with the
+ * props.lampOn setting without flicker.
  */
 export class DeskLampProp {
-  constructor({ scene, bus, settings, audio }) {
+  constructor({ scene, bus, settings }) {
     this.scene = scene;
     this.bus = bus;
     this.settings = settings;
-    this.audio = audio;
     this.level = 0;
+    this.root = null;
   }
 
   init() {
     this._build();
     this.level = this.settings.state.props.lampOn ? 1 : 0;
     this._applyLevel();
-    this.bus.emit('interactable:register', {
-      id: 'prop-lamp',
-      kind: 'prop',
-      index: 2,
-      title: 'Desk lamp',
-      help: 'Tap the desk lamp on the side cabinet to switch it on or off.',
-      anchor: this.anchor,
-      hitObjects: [this.hit],
-      highlightObject: this.hit,
-      highlightPad: 0.025,
-      getLabel: () =>
-        this.settings.state.props.lampOn ? 'Desk lamp · on — tap to switch off' : 'Desk lamp · off — tap to switch on',
-      onActivate: () => {
-        const next = !this.settings.state.props.lampOn;
-        this.settings.set('props.lampOn', next);
-        this.audio.playClick(0.42);
-      },
-    });
     return this;
   }
 
   _build() {
     const root = new THREE.Group();
-    root.position.copy(ROOT_POS);
+    root.position.set(ROOT_X, 0, ROOT_Z);
+    root.rotation.y = CABINET.rotationY;
     root.name = 'prop-desk-lamp';
+    this.root = root;
 
-    const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x231b1c, roughness: 0.56, metalness: 0.14 });
-    const topMat = new THREE.MeshStandardMaterial({ color: 0x382924, roughness: 0.42, metalness: 0.2 });
-    const brass = new THREE.MeshStandardMaterial({ color: 0xa68552, roughness: 0.32, metalness: 0.84 });
-    const frontMat = new THREE.MeshStandardMaterial({ color: 0x2b2022, roughness: 0.48, metalness: 0.18 });
+    const cabinetMat = new THREE.MeshStandardMaterial({ color: 0xd8c4cc, roughness: 0.52, metalness: 0.06 });
+    const topMat = new THREE.MeshStandardMaterial({ color: 0xe9d7de, roughness: 0.38, metalness: 0.08 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xc2a06a, roughness: 0.32, metalness: 0.84 });
+    const frontMat = new THREE.MeshStandardMaterial({ color: 0xcdb7c1, roughness: 0.48, metalness: 0.06 });
 
     root.add(propBox(0.96, 0.7, 0.46, cabinetMat, 0, 0.36, 0));
     root.add(propBox(1.02, 0.05, 0.5, topMat, 0, 0.755, 0));
@@ -72,39 +61,32 @@ export class DeskLampProp {
       root.add(knob);
     }
 
-    root.add(propCylinder(0.105, 0.115, 0.026, 28, brass, LAMP_X + 0.12, 0.793, 0.05));
-    root.add(propCylinder(0.013, 0.013, 0.44, 14, brass, LAMP_X + 0.12, 1.02, 0.05));
+    root.add(propCylinder(0.105, 0.115, 0.026, 28, brass, LAMP_X, 0.793, LAMP_Z));
+    root.add(propCylinder(0.013, 0.013, 0.44, 14, brass, LAMP_X, 1.02, LAMP_Z));
     const joint = new THREE.Mesh(new THREE.SphereGeometry(0.025, 14, 10), brass);
-    joint.position.set(LAMP_X + 0.12, 1.24, 0.05);
+    joint.position.set(LAMP_X, 1.24, LAMP_Z);
     root.add(joint);
 
     this.shadeMaterial = new THREE.MeshStandardMaterial({
-      color: 0x3d2f26,
+      color: 0x4a3438,
       roughness: 0.82,
       metalness: 0.04,
-      emissive: 0xffbf70,
+      emissive: 0xffbf80,
       emissiveIntensity: 0.9,
       side: THREE.DoubleSide,
     });
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.195, 0.25, 30, 1, true), this.shadeMaterial);
-    shade.position.set(LAMP_X + 0.12, 1.33, 0.05);
+    shade.position.set(LAMP_X, 1.33, LAMP_Z);
     root.add(shade);
 
-    this.bulbMaterial = new THREE.MeshBasicMaterial({ color: 0xffd9a8, toneMapped: false });
+    this.bulbMaterial = new THREE.MeshBasicMaterial({ color: 0xffd9a8, toneMapped: false, fog: false });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), this.bulbMaterial);
-    bulb.position.set(LAMP_X + 0.12, 1.3, 0.05);
+    bulb.position.set(LAMP_X, 1.3, LAMP_Z);
     root.add(bulb);
 
-    this.light = new THREE.PointLight(0xffc486, 0, 6.8, 2);
-    this.light.position.set(LAMP_X + 0.12, 1.23, 0.08);
+    this.light = new THREE.PointLight(0xffc486, 0, 4.6, 2);
+    this.light.position.set(LAMP_X, 1.23, LAMP_Z + 0.03);
     root.add(this.light);
-
-    this.hit = hitBox(0.54, 0.78, 0.56, LAMP_X + 0.12, 1.185, 0.04);
-    root.add(this.hit);
-
-    this.anchor = new THREE.Object3D();
-    this.anchor.position.set(LAMP_X + 0.12, 1.68, 0.05);
-    root.add(this.anchor);
 
     this.scene.add(root);
   }
@@ -112,7 +94,7 @@ export class DeskLampProp {
   _applyLevel() {
     this.light.intensity = LIGHT_BASE * this.level;
     this.shadeMaterial.emissiveIntensity = 0.05 + this.level * 0.78;
-    const b = 0.16 + this.level * 0.86;
+    const b = 0.1 + this.level * 0.86;
     this.bulbMaterial.color.setRGB(1.0 * b, 0.84 * b, 0.64 * b);
   }
 

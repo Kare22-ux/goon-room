@@ -2,18 +2,17 @@ import * as THREE from 'three';
 import { WINDOW_BLIND } from '../constants.js';
 import { damp } from '../utils/math.js';
 import { createWindowTexture } from '../utils/textures.js';
-import { hitBox, propBox } from './common.js';
+import { propBox } from './common.js';
 
 const SLAT_COUNT = 18;
-const OPEN_SPACING = 0.031;
+const OPEN_SPACING = 0.028;
 
-/** Night window with a Venetian blind whose slats gather smoothly at the top when opened. */
+/** Night window with a Venetian blind whose slats gather smoothly at the top when open. */
 export class WindowBlindProp {
-  constructor({ scene, bus, settings, audio }) {
+  constructor({ scene, bus, settings }) {
     this.scene = scene;
     this.bus = bus;
     this.settings = settings;
-    this.audio = audio;
     this.slats = [];
     this.positions = [];
   }
@@ -21,24 +20,6 @@ export class WindowBlindProp {
   init() {
     this._build();
     this._snap();
-    this.bus.emit('interactable:register', {
-      id: 'prop-blinds',
-      kind: 'prop',
-      index: 3,
-      title: 'Window blind',
-      help: 'Tap the window blind on the left wall to open or close it.',
-      anchor: this.anchor,
-      hitObjects: [this.hit],
-      highlightObject: this.hit,
-      highlightPad: 0.03,
-      getLabel: () =>
-        this.settings.state.props.blindsOpen ? 'Window blind · open — tap to close' : 'Window blind · closed — tap to open',
-      onActivate: () => {
-        const opening = !this.settings.state.props.blindsOpen;
-        this.settings.set('props.blindsOpen', opening);
-        this.audio.playBlind(opening);
-      },
-    });
     return this;
   }
 
@@ -49,13 +30,13 @@ export class WindowBlindProp {
     root.rotation.y = rotationY;
     root.name = 'prop-blinds';
 
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0x2b2833, roughness: 0.68, metalness: 0.12 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x1b1a22, roughness: 0.5, metalness: 0.45 });
-    const cordMat = new THREE.MeshStandardMaterial({ color: 0x15141a, roughness: 0.8, metalness: 0.05 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a2c38, roughness: 0.68, metalness: 0.1 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x221922, roughness: 0.5, metalness: 0.4 });
+    const cordMat = new THREE.MeshStandardMaterial({ color: 0x1a141b, roughness: 0.8, metalness: 0.05 });
 
     const sky = new THREE.Mesh(
       new THREE.PlaneGeometry(W, H),
-      new THREE.MeshBasicMaterial({ map: createWindowTexture(), color: 0xc9d7ff, toneMapped: true }),
+      new THREE.MeshBasicMaterial({ map: createWindowTexture(), color: 0xa6b2dc, toneMapped: true }),
     );
     sky.position.z = 0.016;
     root.add(sky);
@@ -70,15 +51,17 @@ export class WindowBlindProp {
 
     root.add(propBox(W + 0.14, 0.1, 0.12, railMat, 0, H / 2 + 0.02, 0.11));
 
-    const slatMat = new THREE.MeshStandardMaterial({ color: 0xb9b1a4, roughness: 0.92, metalness: 0.02 });
+    const slatMat = new THREE.MeshStandardMaterial({ color: 0xd8cdd4, roughness: 0.92, metalness: 0.02 });
     const slatWidth = W - 0.035;
-    const slatHeight = 0.1;
     this.closedSpacing = (H - 0.03) / SLAT_COUNT;
+    const slatHeight = Math.min(0.1, this.closedSpacing * 0.94);
     this.topY = H / 2 - 0.02;
     this.slatWidth = slatWidth;
 
+    const slatGeo = new THREE.BoxGeometry(slatWidth, slatHeight, 0.012);
     for (let i = 0; i < SLAT_COUNT; i++) {
-      const slat = propBox(slatWidth, slatHeight, 0.014, slatMat, 0, 0, 0.1);
+      const slat = new THREE.Mesh(slatGeo, slatMat);
+      slat.position.z = 0.1;
       root.add(slat);
       this.slats.push(slat);
       this.positions.push(0);
@@ -90,19 +73,12 @@ export class WindowBlindProp {
     root.add(propBox(0.032, H, 0.032, railMat, -(W / 2 + 0.006), 0, 0.115));
     root.add(propBox(0.032, H, 0.032, railMat, W / 2 - 0.006, 0, 0.115));
 
-    const cord = propBox(0.014, 0.92, 0.014, cordMat, W / 2 + 0.16, 0.5, 0.13);
+    const cord = propBox(0.014, 0.86, 0.014, cordMat, W / 2 + 0.16, 0.47, 0.13);
     root.add(cord);
     const beadMat = new THREE.MeshStandardMaterial({ color: 0xb1935f, roughness: 0.34, metalness: 0.82 });
     const bead = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.03, 0.075, 14), beadMat);
     bead.position.set(W / 2 + 0.16, 0.0, 0.13);
     root.add(bead);
-
-    this.hit = hitBox(W + 0.28, H + 0.24, 0.26, 0, 0, 0.1);
-    root.add(this.hit);
-
-    this.anchor = new THREE.Object3D();
-    this.anchor.position.set(0, H / 2 + 0.36, 0.12);
-    root.add(this.anchor);
 
     this.scene.add(root);
   }

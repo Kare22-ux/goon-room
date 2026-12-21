@@ -204,7 +204,7 @@ export function createScreenPlaceholder(index) {
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.font = '600 17px "Avenir Next", "Segoe UI", system-ui, sans-serif';
-  ctx.fillText('TAP TO LOAD MEDIA', 96, 292);
+  ctx.fillText('LOAD FROM MAIN MENU', 96, 292);
 
   return { texture: toTexture(canvas), avgColor: averageColorOfCanvas(canvas) };
 }
@@ -349,9 +349,60 @@ export function createPosterPlaceholder(index) {
   ctx.fillText(design.title, 46, H - 92);
   ctx.fillStyle = 'rgba(255,255,255,0.62)';
   ctx.font = '500 17px "Avenir Next", "Segoe UI", system-ui, sans-serif';
-  ctx.fillText('Placeholder poster · tap to replace', 49, H - 56);
+  ctx.fillText('Placeholder poster · replace in main menu', 49, H - 56);
 
   return { texture: toTexture(canvas), avgColor: averageColorOfCanvas(canvas) };
+}
+
+/** Ruled notebook page with faint handwritten notes for the foreground notebook. */
+export function createNotebookPageTexture() {
+  const W = 512;
+  const H = 720;
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  const rng = mulberry32(5150);
+  ctx.fillStyle = '#f3eee4';
+  ctx.fillRect(0, 0, W, H);
+  const shade = ctx.createLinearGradient(0, 0, W, 0);
+  shade.addColorStop(0, 'rgba(60,40,30,0.16)');
+  shade.addColorStop(0.12, 'rgba(60,40,30,0)');
+  shade.addColorStop(1, 'rgba(60,40,30,0.05)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(90,120,160,0.35)';
+  ctx.lineWidth = 1.5;
+  for (let y = 70; y < H - 40; y += 30) {
+    ctx.beginPath();
+    ctx.moveTo(36, y);
+    ctx.lineTo(W - 28, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(210,90,110,0.4)';
+  ctx.beginPath();
+  ctx.moveTo(52, 0);
+  ctx.lineTo(52, H);
+  ctx.stroke();
+  // Faint ink squiggles that read as handwriting without spelling anything.
+  ctx.strokeStyle = 'rgba(40,44,70,0.62)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  for (let row = 0; row < 12; row++) {
+    const y = 86 + row * 52;
+    const indent = rng() > 0.7 ? 30 : 0;
+    let x = 68 + indent;
+    const end = W - 60 - rng() * 120;
+    while (x < end) {
+      const wordLen = 18 + rng() * 52;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let k = 0; k < wordLen; k += 5) {
+        ctx.lineTo(x + k, y + Math.sin(k * 0.55 + rng() * 2) * 5);
+      }
+      ctx.stroke();
+      x += wordLen + 10 + rng() * 8;
+    }
+  }
+  return toTexture(canvas, 4);
 }
 
 /** Soft, white radial sprite used for vapour and haze particles. */

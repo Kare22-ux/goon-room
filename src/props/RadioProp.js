@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { damp } from '../utils/math.js';
 import { createRadioDialTexture, createSpeakerGrilleTexture } from '../utils/textures.js';
-import { hitBox, propBox, propCylinder } from './common.js';
+import { propBox, propCylinder } from './common.js';
 
-const RADIO_POS = new THREE.Vector3(-2.4 + 0.27, 0.78, -3.0 + 0.01);
-const RADIO_YAW = 0.52;
+// Sits on the cabinet top, angled toward the desk.
+const RADIO_POS = new THREE.Vector3(-1.84, 0.78, -1.86);
+const RADIO_YAW = 1.22;
 
-/** Retro tabletop radio: toggles a synthesized ambient pad and a warm dial glow. */
+/** Decorative retro tabletop radio: warm dial glow and a quiet ambient loop when on. */
 export class RadioProp {
   constructor({ scene, bus, settings, audio }) {
     this.scene = scene;
@@ -26,24 +27,6 @@ export class RadioProp {
     this.bus.on('settings:changed', ({ path }) => {
       if (path === 'props.radioOn' || path === '*') this.audio.setRadio(Boolean(this.settings.state.props.radioOn));
     });
-    this.bus.emit('interactable:register', {
-      id: 'prop-radio',
-      kind: 'prop',
-      index: 4,
-      title: 'Radio',
-      help: 'Tap the radio beside the desk lamp to play or stop a quiet ambient loop.',
-      anchor: this.anchor,
-      hitObjects: [this.hit],
-      highlightObject: this.hit,
-      highlightPad: 0.025,
-      getLabel: () =>
-        this.settings.state.props.radioOn ? 'Radio · playing softly — tap to switch off' : 'Radio · off — tap to play ambient',
-      onActivate: () => {
-        const next = !this.settings.state.props.radioOn;
-        this.settings.set('props.radioOn', next);
-        this.audio.playRelay(next);
-      },
-    });
     return this;
   }
 
@@ -53,10 +36,10 @@ export class RadioProp {
     root.rotation.y = RADIO_YAW;
     root.name = 'prop-radio';
 
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1d4a50, roughness: 0.5, metalness: 0.16 });
-    const faceMat = new THREE.MeshStandardMaterial({ color: 0x111419, roughness: 0.42, metalness: 0.35 });
-    const brass = new THREE.MeshStandardMaterial({ color: 0xa98a58, roughness: 0.32, metalness: 0.84 });
-    const footMat = new THREE.MeshStandardMaterial({ color: 0x0d0e13, roughness: 0.7, metalness: 0.2 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x8f5f7a, roughness: 0.5, metalness: 0.16 });
+    const faceMat = new THREE.MeshStandardMaterial({ color: 0x1c151d, roughness: 0.42, metalness: 0.35 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xc2a06a, roughness: 0.32, metalness: 0.84 });
+    const footMat = new THREE.MeshStandardMaterial({ color: 0x141017, roughness: 0.7, metalness: 0.2 });
 
     root.add(propBox(0.36, 0.2, 0.13, bodyMat, 0, 0.1, 0));
     root.add(propBox(0.372, 0.014, 0.14, brass, 0, 0.204, 0));
@@ -93,19 +76,13 @@ export class RadioProp {
     const antenna = propCylinder(0.0032, 0.0045, 0.27, 8, brass, 0.19, 0.335, -0.012, 0, 0, -0.42);
     root.add(antenna);
     const tip = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 10, 8), brass);
-    tip.position.set(0.19 + Math.sin(0.42) * 0.135, 0.335 + Math.cos(0.42) * 0.135, -0.012);    root.add(tip);
+    tip.position.set(0.19 + Math.sin(0.42) * 0.135, 0.335 + Math.cos(0.42) * 0.135, -0.012);
+    root.add(tip);
 
     for (const x of [-0.14, 0.14]) {
       root.add(propCylinder(0.02, 0.022, 0.016, 12, footMat, x, 0.008, 0.025));
       root.add(propCylinder(0.02, 0.022, 0.016, 12, footMat, x, 0.008, -0.03));
     }
-
-    this.hit = hitBox(0.54, 0.48, 0.32, 0.02, 0.23, 0);
-    root.add(this.hit);
-
-    this.anchor = new THREE.Object3D();
-    this.anchor.position.set(0, 0.58, 0);
-    root.add(this.anchor);
 
     this.scene.add(root);
   }

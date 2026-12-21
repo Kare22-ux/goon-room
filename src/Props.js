@@ -5,8 +5,8 @@ import { WindowBlindProp } from './props/WindowBlindProp.js';
 import { RadioProp } from './props/RadioProp.js';
 
 /**
- * Collects the five reusable props. Each prop registers its own interactable
- * descriptor, listens to settings and keeps its own animation state.
+ * Collects the five decorative props. Nothing here reacts to clicks — the vape
+ * is driven by the icon / VR gesture via `vape:pull`, the rest by settings.
  */
 export class Props {
   constructor(ctx) {
