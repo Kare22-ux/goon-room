@@ -6,11 +6,11 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#070810" />
+    <meta name="theme-color" content="#0d0910" />
     <meta name="color-scheme" content="dark" />
     <meta
       name="description"
-      content="Room Simulator — a private, ambient room with nine screens, posters and soft neon lighting. Load your own images and videos; nothing leaves your device."
+      content="Room Simulator — a private, ambient pink-lit room with nine screens, posters and soft neon haze. Load your own images and videos from the main menu; nothing leaves your device."
     />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -25,139 +25,150 @@
   <body class="gate-open">
     <canvas
       id="scene"
-      aria-label="3D room with nine screens, four posters and interactive props. Drag to look around."
+      aria-label="First-person view of a pink-lit bedroom with nine monitors, two wall screens and four posters. Drag to look around; open the main menu to load media."
     ></canvas>
 
     <div id="video-host" class="video-host" aria-hidden="true"></div>
 
     <div id="hud" class="hud">
-      <header id="hud-top" class="hud-top">
-        <div class="brand" aria-label="Room Simulator">
-          <span class="brand-mark" aria-hidden="true">
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-          </span>
-          <span class="brand-text">Room Simulator</span>
-        </div>
-
-        <nav class="hud-nav" aria-label="Room controls">
-          <button id="btn-media" class="hud-btn" type="button" aria-haspopup="dialog" aria-controls="panel-media" title="Media panel (M)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M8 14.5l2.8-3 2.4 2.5 1.7-1.8 3.1 3.2" /><circle cx="9" cy="9.2" r="1.2" /></svg>
-            <span class="btn-label">Media</span>
-            <kbd>M</kbd>
-          </button>
-          <button id="btn-lights" class="hud-btn" type="button" aria-haspopup="dialog" aria-controls="panel-lights" title="Lights panel (L)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="17" r="2" /></svg>
-            <span class="btn-label">Lights</span>
-            <kbd>L</kbd>
-          </button>
-          <button id="btn-help" class="hud-btn" type="button" aria-haspopup="dialog" aria-controls="panel-help" title="Help and touchables (?)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.6 9.3a2.5 2.5 0 1 1 3.9 2.1c-.9.6-1.5 1.1-1.5 2.1" /><circle cx="12" cy="16.9" r="0.6" fill="currentColor" stroke="none" /></svg>
-            <span class="btn-label">Help</span>
-            <kbd>?</kbd>
-          </button>
-          <button id="btn-fullscreen" class="hud-btn hud-btn-icon" type="button" aria-label="Toggle fullscreen" title="Fullscreen (F)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" /></svg>
-            <span class="btn-label sr-only">Fullscreen</span>
-          </button>
-          <button id="btn-xr" class="hud-btn hud-btn-icon" type="button" aria-label="Enter WebXR immersive VR" title="Enter WebXR" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5.6a2 2 0 0 1-2 2h-3.1l-2.2-2.6a1.5 1.5 0 0 0-2.4 0l-2.2 2.6H5.5a2 2 0 0 1-2-2z" /><circle cx="8" cy="12" r="1.4" /><circle cx="16" cy="12" r="1.4" /></svg>
-            <span class="btn-label">XR</span>
-          </button>
-          <button id="btn-vr" class="hud-btn hud-btn-accent" type="button" aria-pressed="false" title="Cardboard split-screen VR (V)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5.6a2 2 0 0 1-2 2h-3.1l-2.2-2.6a1.5 1.5 0 0 0-2.4 0l-2.2 2.6H5.5a2 2 0 0 1-2-2z" /><path d="M12 7.2v2.2" /></svg>
-            <span class="btn-label">Enter VR</span>
-            <kbd>V</kbd>
-          </button>
-        </nav>
-      </header>
-
-      <div id="center-dot" class="center-dot" aria-hidden="true"></div>
-
-      <div id="interact-label" class="interact-label" aria-hidden="true">
-        <span class="interact-dot"></span>
-        <span id="interact-label-text"></span>
-      </div>
-
-      <footer id="hud-bottom" class="hud-bottom">
-        <div class="hint-pill">
-          <span class="hint-fine">Drag to look · Scroll to zoom · Double-click a screen to lean in · Click a highlighted target to use it</span>
-          <span class="hint-coarse">Drag to look · Pinch to zoom · Tap to load · Double-tap to lean in</span>
-          <span class="hint-privacy">Files stay on this device</span>
-        </div>
-        <button id="btn-reset-view" class="hud-btn hud-btn-icon" type="button" aria-label="Reset view" title="Reset view (0)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1" /><path d="M5 4.5V8h3.5" /></svg>
-          <span class="btn-label">Reset view</span>
+      <div id="icon-stack" class="icon-stack" role="toolbar" aria-label="Room controls">
+        <button id="btn-vape" class="round-btn round-btn-vape" type="button" aria-label="Vape" title="Take a pull">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="8.6" y="11.2" width="6.8" height="9.4" rx="2.2" />
+            <path d="M12 11.2V8.6" />
+            <path d="M12 8.6c0-2 3-2 3-4" />
+            <path d="M7 6.4c0-1.4 1.4-1.4 1.4-2.8" />
+            <circle cx="12" cy="17.4" r="1.05" fill="currentColor" stroke="none" />
+          </svg>
+          <span class="sr-only">Vape</span>
         </button>
-      </footer>
+        <button id="btn-zoom-in" class="round-btn" type="button" aria-label="Zoom in" title="Zoom in (+)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6" />
+            <path d="M15 15l5 5M8 10.5h5M10.5 8v5" />
+          </svg>
+          <span class="sr-only">Zoom in</span>
+        </button>
+        <button id="btn-zoom-out" class="round-btn" type="button" aria-label="Zoom out" title="Zoom out (−)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6" />
+            <path d="M15 15l5 5M8 10.5h5" />
+          </svg>
+          <span class="sr-only">Zoom out</span>
+        </button>
+        <button
+          id="btn-options"
+          class="round-btn"
+          type="button"
+          aria-label="Lighting and comfort options"
+          title="Options (L)"
+          aria-haspopup="dialog"
+          aria-controls="panel-options"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1" />
+            <circle cx="15" cy="7" r="2" />
+            <circle cx="9" cy="12" r="2" />
+            <circle cx="17" cy="17" r="2" />
+          </svg>
+          <span class="sr-only">Options</span>
+        </button>
+        <button
+          id="btn-menu"
+          class="round-btn"
+          type="button"
+          aria-label="Main menu"
+          title="Main menu (M)"
+          aria-haspopup="dialog"
+          aria-controls="panel-menu"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="5.5" r="1.7" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="18.5" r="1.7" fill="currentColor" stroke="none" />
+          </svg>
+          <span class="sr-only">Main menu</span>
+        </button>
+      </div>
     </div>
 
     <div id="panel-backdrop" class="panel-backdrop" aria-hidden="true"></div>
 
-    <section id="panel-media" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-media-title" aria-hidden="true" tabindex="-1">
+    <section id="panel-menu" class="panel panel-wide" role="dialog" aria-modal="true" aria-labelledby="panel-menu-title" aria-hidden="true" tabindex="-1">
       <header class="panel-header">
         <div>
-          <p class="eyebrow">Your room</p>
-          <h2 id="panel-media-title">Media</h2>
+          <p class="eyebrow">Room Simulator</p>
+          <h2 id="panel-menu-title">Main menu</h2>
         </div>
-        <button class="icon-btn" type="button" data-close-panel aria-label="Close media panel">
+        <button class="icon-btn" type="button" data-close-panel aria-label="Close main menu">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </header>
       <div class="panel-body">
         <div class="group">
-          <h3>Load media</h3>
-          <button id="media-choose" class="btn btn-primary btn-block" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M8 9l4-4 4 4M5 15.5v2.2A1.8 1.8 0 0 0 6.8 19.5h10.4a1.8 1.8 0 0 0 1.8-1.8v-2.2" /></svg>
-            Choose images or videos
-          </button>
-          <p class="note">Pick up to nine files at once. They fill empty screens first. You can also drag and drop files straight onto a screen or poster, or click an empty screen in the room.</p>
-          <button id="media-spread" class="btn btn-ghost btn-block" type="button">Spread files across all nine screens</button>
-        </div>
-
-        <div class="group">
-          <h3>Screen framing</h3>
-          <div class="segmented" role="radiogroup" aria-label="Screen framing">
-            <label><input type="radio" name="framing" value="fill" /><span>Fill</span></label>
-            <label><input type="radio" name="framing" value="whole" /><span>Whole picture</span></label>
-            <label><input type="radio" name="framing" value="threeAcross" /><span>Three across</span></label>
+          <div class="group-head">
+            <h3>Monitors</h3>
+            <span class="hint-inline">Choose a file or drop it on a row</span>
           </div>
-          <p class="note" id="framing-note">Fill crops edges so every screen is covered. Three across repeats each row's first item on all three screens in that row.</p>
+          <div id="menu-screen-list" class="media-list"></div>
         </div>
 
         <div class="group">
-          <h3>Load from a link</h3>
-          <label class="field-label" for="media-url-input">Direct image or video URL</label>
-          <input id="media-url-input" class="text-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/clip.mp4" />
-          <div class="inline-row">
-            <label class="field-label sr-only" for="media-url-target">Place on</label>
-            <select id="media-url-target" class="select-input">
-              <option value="screen:0">Screen 1</option>
-              <option value="screen:1">Screen 2</option>
-              <option value="screen:2">Screen 3</option>
-              <option value="screen:3">Screen 4</option>
-              <option value="screen:4">Screen 5</option>
-              <option value="screen:5">Screen 6</option>
-              <option value="screen:6">Screen 7</option>
-              <option value="screen:7">Screen 8</option>
-              <option value="screen:8">Screen 9</option>
-              <option value="poster:0">Poster 1</option>
-              <option value="poster:1">Poster 2</option>
-              <option value="poster:2">Poster 3</option>
-              <option value="poster:3">Poster 4</option>
-            </select>
-            <button id="media-url-load" class="btn btn-ghost" type="button">Load link</button>
+          <div class="group-head">
+            <h3>Poster slots</h3>
+            <span class="hint-inline">One item per poster</span>
           </div>
-          <p class="note">Your browser fetches the link directly from that host; nothing is sent through us. Some sites block embedding (CORS) — if a link fails, download the file and choose it from your device instead.</p>
+          <div id="menu-poster-list" class="media-list"></div>
         </div>
 
         <div class="group">
-          <h3>Screens</h3>
-          <div id="media-screen-list" class="item-list"></div>
-        </div>
-
-        <div class="group">
-          <h3>Poster frames</h3>
-          <div id="media-poster-list" class="item-list"></div>
+          <h3>Load</h3>
+          <div class="button-row">
+            <button id="menu-choose" class="btn btn-primary" type="button">Load files…</button>
+            <button id="menu-spread" class="btn btn-ghost" type="button">Spread across monitors</button>
+          </div>
+          <label class="switch-row switch-row-compact">
+            <span>
+              <strong>Mirror rows</strong>
+              <small>One item fills its whole monitor row (row 1: all seven; rows 2–3: upper &amp; lower pairs).</small>
+            </span>
+            <input id="menu-mirror-row" class="switch-input" type="checkbox" />
+          </label>
+          <div class="url-block">
+            <label class="field-label" for="menu-url-input">Load from a link</label>
+            <input
+              id="menu-url-input"
+              class="text-input"
+              type="url"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="https://example.com/clip.mp4"
+            />
+            <div class="inline-row">
+              <label class="field-label sr-only" for="menu-url-target">Place on</label>
+              <select id="menu-url-target" class="select-input">
+                <option value="screen:0">Screen 1 · Far-left</option>
+                <option value="screen:1">Screen 2 · Upper-left</option>
+                <option value="screen:2">Screen 3 · Lower-left</option>
+                <option value="screen:3">Screen 4 · Centre</option>
+                <option value="screen:4">Screen 5 · Upper-right</option>
+                <option value="screen:5">Screen 6 · Lower-right</option>
+                <option value="screen:6">Screen 7 · Far-right</option>
+                <option value="screen:7">Screen 8 · Wall left</option>
+                <option value="screen:8">Screen 9 · Wall right</option>
+                <option value="poster:0">Poster 1</option>
+                <option value="poster:1">Poster 2</option>
+                <option value="poster:2">Poster 3</option>
+                <option value="poster:3">Poster 4</option>
+              </select>
+              <button id="menu-url-load" class="btn btn-ghost" type="button">Load link</button>
+            </div>
+            <p class="note">Your browser fetches the link straight from that host. Some sites block embedding (CORS) — if a link fails, download the file and choose it instead.</p>
+          </div>
         </div>
 
         <div class="group">
@@ -165,52 +176,81 @@
           <label class="switch-row">
             <span>
               <strong>Play video sound</strong>
-              <small>Videos start muted. Turn this on after choosing a file to hear them.</small>
+              <small>Videos always start muted. Turn this on to hear them.</small>
             </span>
-            <input id="media-sound" class="switch-input" type="checkbox" />
+            <input id="menu-sound" class="switch-input" type="checkbox" />
           </label>
           <div class="field">
-            <div class="field-head"><label for="media-volume">Video volume</label><output id="media-volume-value">60%</output></div>
-            <input id="media-volume" type="range" min="0" max="1" step="0.01" />
+            <div class="field-head"><label for="menu-master-volume">Master volume</label><output id="menu-master-volume-value">60%</output></div>
+            <input id="menu-master-volume" type="range" min="0" max="1" step="0.01" />
           </div>
+          <label class="switch-row switch-row-compact">
+            <span><strong>Mute all video sound</strong></span>
+            <input id="menu-mute-all" class="switch-input" type="checkbox" />
+          </label>
           <div class="field">
-            <div class="field-head"><label for="vape-volume">Prop sound (inhale &amp; exhale)</label><output id="vape-volume-value">65%</output></div>
-            <input id="vape-volume" type="range" min="0" max="1" step="0.01" />
+            <div class="field-head"><label for="menu-vape-volume">Vape &amp; prop volume</label><output id="menu-vape-volume-value">65%</output></div>
+            <input id="menu-vape-volume" type="range" min="0" max="1" step="0.01" />
           </div>
         </div>
 
+        <div class="group">
+          <h3>VR &amp; display</h3>
+          <label class="switch-row">
+            <span>
+              <strong>Enter VR</strong>
+              <small>Split-screen Cardboard view with a 3D menu you can gaze at. Toggle with V.</small>
+            </span>
+            <input id="menu-vr" class="switch-input" type="checkbox" />
+          </label>
+          <div class="field">
+            <div class="field-head"><label for="menu-ipd">Eye separation (IPD)</label><output id="menu-ipd-value">63 mm</output></div>
+            <input id="menu-ipd" type="range" min="55" max="72" step="1" />
+          </div>
+          <div class="field">
+            <div class="field-head"><label for="menu-smoothing">Head smoothing</label><output id="menu-smoothing-value">55%</output></div>
+            <input id="menu-smoothing" type="range" min="0" max="1" step="0.01" />
+          </div>
+          <button id="menu-xr" class="btn btn-ghost btn-block" type="button" hidden>Enter WebXR headset</button>
+          <button id="menu-fullscreen" class="btn btn-ghost btn-block" type="button">Toggle fullscreen</button>
+        </div>
+
         <div class="group group-quiet">
-          <button id="media-reset" class="btn btn-ghost btn-block" type="button">Put everything back as it was</button>
-          <p class="note">Clears every screen and poster, removes saved media from this browser and restores the original placeholder art. Your light and VR settings stay as they are.</p>
+          <div class="button-row">
+            <button id="menu-reset-media" class="btn btn-ghost" type="button">Restore placeholder art</button>
+            <button id="menu-help" class="btn btn-ghost" type="button">Help</button>
+            <button id="menu-reset-everything" class="btn btn-danger" type="button">Reset everything…</button>
+          </div>
+          <p class="note">“Restore placeholder art” clears every monitor and poster but keeps your lighting and VR settings.</p>
         </div>
 
         <p class="privacy-note">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></svg>
-          Nothing you load is uploaded or sent anywhere. Files stay in this browser.
+          Nothing you load is uploaded or sent anywhere. Files stay on this device.
         </p>
       </div>
     </section>
 
-    <section id="panel-lights" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-lights-title" aria-hidden="true" tabindex="-1">
+    <section id="panel-options" class="panel" role="dialog" aria-modal="true" aria-labelledby="panel-options-title" aria-hidden="true" tabindex="-1">
       <header class="panel-header">
         <div>
           <p class="eyebrow">Atmosphere</p>
-          <h2 id="panel-lights-title">Lights &amp; effects</h2>
+          <h2 id="panel-options-title">Options</h2>
         </div>
-        <button class="icon-btn" type="button" data-close-panel aria-label="Close lights panel">
+        <button class="icon-btn" type="button" data-close-panel aria-label="Close options">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </header>
       <div class="panel-body">
         <div class="group">
-          <h3>Ceiling LED strip</h3>
+          <h3>Pink LED strips</h3>
           <label class="switch-row switch-row-compact">
             <span><strong>LED colour</strong></span>
-            <input id="lights-led-color" class="color-input" type="color" value="#3fd8ff" aria-label="LED strip colour" />
+            <input id="opt-led-color" class="color-input" type="color" value="#ff4fb8" aria-label="LED strip colour" />
           </label>
           <div class="field">
-            <div class="field-head"><label for="lights-led-brightness">LED brightness</label><output id="lights-led-brightness-value">70%</output></div>
-            <input id="lights-led-brightness" type="range" min="0" max="1" step="0.01" />
+            <div class="field-head"><label for="opt-led-brightness">LED brightness</label><output id="opt-led-brightness-value">70%</output></div>
+            <input id="opt-led-brightness" type="range" min="0" max="1" step="0.01" />
           </div>
         </div>
 
@@ -218,40 +258,71 @@
           <h3>Neon sign</h3>
           <label class="switch-row switch-row-compact">
             <span><strong>Neon colour</strong></span>
-            <input id="lights-neon-color" class="color-input" type="color" value="#ff4fb8" aria-label="Neon sign colour" />
+            <input id="opt-neon-color" class="color-input" type="color" value="#ff8ad1" aria-label="Neon sign colour" />
           </label>
           <div class="field">
-            <div class="field-head"><label for="lights-neon-brightness">Neon brightness</label><output id="lights-neon-brightness-value">75%</output></div>
-            <input id="lights-neon-brightness" type="range" min="0" max="1" step="0.01" />
+            <div class="field-head"><label for="opt-neon-brightness">Neon brightness</label><output id="opt-neon-brightness-value">70%</output></div>
+            <input id="opt-neon-brightness" type="range" min="0" max="1" step="0.01" />
           </div>
         </div>
 
         <div class="group">
-          <h3>Screen glow &amp; haze</h3>
+          <h3>Screen glow &amp; pink haze</h3>
           <div class="field">
-            <div class="field-head"><label for="lights-screen-glow">Screen glow</label><output id="lights-screen-glow-value">85%</output></div>
-            <input id="lights-screen-glow" type="range" min="0" max="1" step="0.01" />
+            <div class="field-head"><label for="opt-screen-glow">Screen glow</label><output id="opt-screen-glow-value">85%</output></div>
+            <input id="opt-screen-glow" type="range" min="0" max="1" step="0.01" />
           </div>
           <div class="field">
-            <div class="field-head"><label for="lights-haze">Haze &amp; fog</label><output id="lights-haze-value">35%</output></div>
-            <input id="lights-haze" type="range" min="0" max="1" step="0.01" />
+            <div class="field-head"><label for="opt-haze">Haze amount</label><output id="opt-haze-value">35%</output></div>
+            <input id="opt-haze" type="range" min="0" max="1" step="0.01" />
           </div>
-          <p class="note">Screen glow samples the average colour of whatever is playing, so the room gently picks up your media's palette.</p>
+          <label class="switch-row switch-row-compact">
+            <span><strong>Haze colour</strong></span>
+            <input id="opt-haze-color" class="color-input" type="color" value="#ffb3d9" aria-label="Haze colour" />
+          </label>
+          <p class="note">The haze drifts slowly in three layers, thicker near the ceiling and LED strip, and picks up tints from the nearest lights and the brightest screen.</p>
+        </div>
+
+        <div class="group">
+          <h3>Room props</h3>
+          <label class="switch-row switch-row-compact">
+            <span><strong>Ceiling fan</strong></span>
+            <input id="prop-fan" class="switch-input" type="checkbox" />
+          </label>
+          <label class="switch-row switch-row-compact">
+            <span><strong>Corner lamp</strong></span>
+            <input id="prop-lamp" class="switch-input" type="checkbox" />
+          </label>
+          <label class="switch-row switch-row-compact">
+            <span><strong>Window blind open</strong></span>
+            <input id="prop-blinds" class="switch-input" type="checkbox" />
+          </label>
+          <label class="switch-row switch-row-compact">
+            <span><strong>Radio</strong></span>
+            <input id="prop-radio" class="switch-input" type="checkbox" />
+          </label>
         </div>
 
         <div class="group">
           <h3>Comfort</h3>
           <label class="switch-row">
             <span>
-              <strong>No flicker or flashes</strong>
-              <small>Keeps LEDs, neon, glow and vapour completely steady. On by default and recommended.</small>
+              <strong>Natural movement</strong>
+              <small>Subtle seated breathing and tiny posture shifts. Off in VR, and always off when your device asks for reduced motion.</small>
             </span>
-            <input id="acc-calm" class="switch-input" type="checkbox" checked />
+            <input id="acc-natural" class="switch-input" type="checkbox" />
+          </label>
+          <label class="switch-row">
+            <span>
+              <strong>No flicker or flashes</strong>
+              <small>Calm mode: keeps LEDs, neon, screen glow, haze drift and the vape completely steady with no pulsing, grain or flicker.</small>
+            </span>
+            <input id="acc-calm" class="switch-input" type="checkbox" />
           </label>
           <label class="switch-row">
             <span>
               <strong>Low quality</strong>
-              <small>Turns off bloom and lowers resolution and haze particles for smoother performance on older devices.</small>
+              <small>Skips bloom and the desk mirror, lowers resolution, trims haze and extra lights for smoother performance on older devices.</small>
             </span>
             <input id="acc-low" class="switch-input" type="checkbox" />
           </label>
@@ -263,9 +334,9 @@
       <header class="panel-header">
         <div>
           <p class="eyebrow">Guide</p>
-          <h2 id="panel-help-title">Touchables &amp; controls</h2>
+          <h2 id="panel-help-title">Controls &amp; help</h2>
         </div>
-        <button class="icon-btn" type="button" data-close-panel aria-label="Close help panel">
+        <button class="icon-btn" type="button" data-close-panel aria-label="Close help">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
         </button>
       </header>
@@ -273,46 +344,46 @@
         <div class="group">
           <h3>Controls</h3>
           <ul class="key-list">
-            <li><span>Look around</span><span><kbd>Drag</kbd> or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span></li>
-            <li><span>Zoom</span><span><kbd>Wheel</kbd> / pinch / <kbd>+</kbd> <kbd>−</kbd></span></li>
+            <li><span>Look around (full 360°)</span><span><kbd>Drag</kbd> or <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span></li>
+            <li><span>Zoom in / out</span><span><kbd>Wheel</kbd> / pinch / <kbd>+</kbd> <kbd>−</kbd> / right-side icons</span></li>
             <li><span>Reset view</span><span><kbd>0</kbd> or <kbd>Home</kbd></span></li>
-            <li><span>Lean into a screen or poster</span><span><kbd>Double-click</kbd> / double-tap</span></li>
-            <li><span>Use the highlighted target</span><span><kbd>Click</kbd> / tap / <kbd>Enter</kbd> / <kbd>Space</kbd></span></li>
-            <li><span>Media panel</span><span><kbd>M</kbd></span></li>
-            <li><span>Lights panel</span><span><kbd>L</kbd></span></li>
+            <li><span>Main menu (files, power, volume)</span><span><kbd>M</kbd> or the three-dots icon</span></li>
+            <li><span>Options (lights, haze, comfort)</span><span><kbd>L</kbd> or the sliders icon</span></li>
+            <li><span>Vape</span><span>Vape icon (right side)</span></li>
             <li><span>This guide</span><span><kbd>?</kbd></span></li>
             <li><span>Fullscreen</span><span><kbd>F</kbd></span></li>
-            <li><span>Cardboard VR</span><span><kbd>V</kbd></span></li>
-            <li><span>Close panels &amp; VR</span><span><kbd>Esc</kbd></span></li>
+            <li><span>Cardboard VR on / off</span><span><kbd>V</kbd> or the main-menu switch</span></li>
+            <li><span>Close a panel or leave VR</span><span><kbd>Esc</kbd></span></li>
           </ul>
-          <p class="note">On touch screens, use the centre reticle: the highlighted target is what a tap or the on-screen button will use.</p>
+          <p class="note">The room itself is view-only — nothing in it reacts to clicks. Everything is loaded from the main menu: pick a file for a monitor or poster row, drop files straight onto a row, or paste a direct link. The right-side icons fade after a few seconds of inactivity and come back as soon as you move or press a key.</p>
         </div>
 
         <div class="group">
-          <h3>In this room</h3>
-          <div id="help-touchables" class="touchable-list"></div>
+          <h3>Vape</h3>
+          <p class="note">The vape sits on the desk next to the keyboard and only works from its icon (or the VR head gesture). Each pull glows the tip warm, deepens your breathing, then lets out a slow pink-white cloud that drifts up into the haze. Pulls cool down for about three seconds. In calm mode it stays slower and fainter.</p>
         </div>
 
         <div class="group">
-          <h3>Cardboard VR &amp; head tracking</h3>
-          <p class="note">Enter VR (V) for a split-screen view with lens distortion and two reticles. On iPhone, motion access is requested straight from the Enter VR tap, or later from “Enable motion” inside VR. If motion is declined or unavailable, drag to look around instead.</p>
+          <h3>Cardboard VR &amp; head gestures</h3>
           <ul class="bullet-list">
-            <li>Look at a reticle target for about 1.5 seconds to activate it.</li>
-            <li>Adjust eye separation (IPD), lens distortion and head smoothing in the VR menu.</li>
-            <li>Recenter points the view back at the nine screens; the screen stays awake while VR is on.</li>
-            <li>Motion sensors and offline installs require HTTPS (or the installed app).</li>
-            <li>WebXR headsets get a native “XR” button when the browser supports it.</li>
+            <li>VR shows a flat split-screen view — no lens distortion. Only a small 3D HUD floats about 1.1 m ahead, roughly 25° below the horizon, and slowly follows where you turn.</li>
+            <li>A head dot marks the centre of each eye. Look at a HUD button and hold for about 1 second (a ring fills around the dot) to press it. Volume can be nudged with − / + (hold to repeat) or set directly on the slider bar.</li>
+            <li>Turn about 110° right and hold for 0.5 s to open the VR menu; turn back to within about 60° of the front to close it. Turn about 100° left and hold for 0.5 s to take one vape pull — disabled while the menu is open, during the cooldown, and for 1 s after Recenter.</li>
+            <li>The screen edge glows faintly while a gesture charges and ticks softly when it fires.</li>
+            <li>Inside VR the menu has every monitor slot (power, clear, and file picking where the device allows it), master volume, sound on/off, Recenter, motion permission and VR off. On iPhone, files are picked outside VR and the in-VR slots show names with clear and power only.</li>
+            <li>On iPhone, motion access is requested from the “Enter VR” tap or the in-VR motion button. If motion is declined or unavailable, drag to look around instead. IPD and head smoothing live in the main menu.</li>
+            <li>WebXR headsets get a native “Enter WebXR headset” button in the main menu when the browser supports it.</li>
           </ul>
         </div>
 
         <div class="group">
           <h3>Privacy</h3>
-          <p class="note">This app ships with neutral placeholder art only. Every image, video or link is something you choose. Files are kept in this browser's memory and IndexedDB and are never uploaded. You are responsible for the media you load.</p>
+          <p class="note">This app ships with neutral placeholder art only. Every image, video or link is something you choose. Files are kept in this browser and are never uploaded. You are responsible for the media you load.</p>
         </div>
 
         <div class="group group-quiet">
           <h3>Start over</h3>
-          <button id="btn-reset-everything" class="btn btn-danger btn-block" type="button">Reset everything…</button>
+          <button id="help-reset-everything" class="btn btn-danger btn-block" type="button">Reset everything…</button>
           <p class="note">Clears media, saved files, settings and the adult confirmation, then restarts the app.</p>
         </div>
       </div>
@@ -345,7 +416,7 @@
       <div class="modal-card">
         <p class="eyebrow">Start over</p>
         <h2 id="modal-reset-title">Reset everything?</h2>
-        <p>This clears every screen and poster, deletes the media saved in this browser, resets all lights, sounds, framing and VR settings, and forgets your adult confirmation. This cannot be undone.</p>
+        <p>This clears every monitor and poster, deletes the media saved in this browser, resets all lights, haze, sound, framing and VR settings, and forgets your adult confirmation. This cannot be undone.</p>
         <div class="modal-actions">
           <button id="reset-cancel" class="btn btn-ghost" type="button">Cancel</button>
           <button id="reset-confirm" class="btn btn-danger" type="button">Reset everything</button>
@@ -356,58 +427,10 @@
     <div id="toast-container" class="toast-container" role="status" aria-live="polite" aria-atomic="false"></div>
 
     <div id="vr-overlay" class="vr-overlay" aria-hidden="true">
-      <div class="vr-gaze-layer">
-        <div id="vr-reticle-left" class="vr-reticle" aria-hidden="true">
-          <svg viewBox="0 0 64 64">
-            <circle class="vr-ring-track" cx="32" cy="32" r="22" />
-            <circle id="vr-ring-progress-left" class="vr-ring-progress" cx="32" cy="32" r="22" transform="rotate(-90 32 32)" />
-          </svg>
-          <span class="vr-reticle-dot"></span>
-        </div>
-        <div id="vr-reticle-right" class="vr-reticle" aria-hidden="true">
-          <svg viewBox="0 0 64 64">
-            <circle class="vr-ring-track" cx="32" cy="32" r="22" />
-            <circle id="vr-ring-progress-right" class="vr-ring-progress" cx="32" cy="32" r="22" transform="rotate(-90 32 32)" />
-          </svg>
-          <span class="vr-reticle-dot"></span>
-        </div>
-        <div id="vr-gaze-label" class="vr-gaze-label" aria-live="polite"></div>
-      </div>
-
+      <div id="vr-gesture-glow" class="vr-gesture-glow" aria-hidden="true"></div>
       <div id="vr-message" class="vr-message" role="status"></div>
       <div id="vr-landscape-hint" class="vr-landscape-hint" aria-hidden="true">Rotate to landscape for a wider split-screen view</div>
       <div id="vr-xr-note" class="vr-xr-note">WebXR session active — take off the headset or use its menu to exit.</div>
-
-      <div id="vr-pick-prompt" class="vr-pick-prompt" aria-hidden="true">
-        <p id="vr-pick-label" class="vr-pick-label"></p>
-        <div class="vr-pick-actions">
-          <button id="vr-pick-confirm" class="btn btn-primary" type="button">Choose file</button>
-          <button id="vr-pick-cancel" class="btn btn-ghost" type="button">Cancel</button>
-        </div>
-        <p class="vr-pick-hint">The picker opens on this device. The file never leaves it.</p>
-      </div>
-
-      <div class="vr-menu" role="group" aria-label="VR controls">
-        <div class="vr-menu-row">
-          <button id="vr-motion" class="btn btn-small btn-ghost" type="button">Enable motion</button>
-          <button id="vr-recenter" class="btn btn-small btn-ghost" type="button">Recenter</button>
-          <button id="vr-exit" class="btn btn-small btn-primary" type="button">Exit VR</button>
-        </div>
-        <div class="vr-menu-row vr-sliders">
-          <label class="vr-slider">
-            <span>Eye separation <output id="vr-ipd-value">63 mm</output></span>
-            <input id="vr-ipd" type="range" min="55" max="72" step="1" value="63" />
-          </label>
-          <label class="vr-slider">
-            <span>Lens distortion <output id="vr-distortion-value">18%</output></span>
-            <input id="vr-distortion" type="range" min="0" max="0.6" step="0.01" value="0.18" />
-          </label>
-          <label class="vr-slider">
-            <span>Head smoothing <output id="vr-smoothing-value">55%</output></span>
-            <input id="vr-smoothing" type="range" min="0" max="1" step="0.01" value="0.55" />
-          </label>
-        </div>
-      </div>
     </div>
 
     <div id="fatal" class="fatal" role="alert" hidden></div>

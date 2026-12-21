@@ -1,26 +1,28 @@
 import { readAdultConfirmation, writeAdultConfirmation } from './Settings.js';
 import { clamp } from './utils/math.js';
 import { isTextInput } from './utils/dom.js';
+import { POSTER_COUNT, SCREEN_COUNT } from './constants.js';
 
-const FRAMING_NOTES = {
-  fill: 'Fill crops edges so every screen is covered edge to edge.',
-  whole: 'Whole picture fits the entire image inside each, leaving soft bars where needed.',
-  threeAcross:
-    "Three across uses each row's first item on all three screens in that row. Loading or clearing one screen in a row updates all three.",
-};
+const IDLE_MS = 3000;
+const PANEL_BUTTONS = { menu: 'btn-menu', options: 'btn-options' };
 
-const PANEL_BUTTONS = {
-  media: 'btn-media',
-  lights: 'btn-lights',
-  help: 'btn-help',
-};
+function makeButton(className, text) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = className;
+  btn.textContent = text;
+  return btn;
+}
 
-/** DOM interface: adult gate, panels, hotkeys, toasts, labels and reset flows. */
+/**
+ * Minimal DOM interface: adult gate, the right-side icon stack, the slide-in
+ * main menu / options / help panels, toasts, hotkeys and the reset flow.
+ * The room itself is view-only — every media control lives in the main menu.
+ */
 export class UI {
-  constructor({ bus, settings, interaction, vrMode, media, cameraRig }) {
+  constructor({ bus, settings, vrMode, media, cameraRig }) {
     this.bus = bus;
     this.settings = settings;
-    this.interaction = interaction;
     this.vrMode = vrMode;
     this.media = media;
     this.cameraRig = cameraRig;
@@ -31,7 +33,11 @@ export class UI {
     this.lastFocus = null;
     this.modalReturnFocus = null;
     this.lastMediaState = null;
+    this._screenRows = [];
+    this._posterRows = [];
     this._toastCount = 0;
+    this._idleTimer = null;
+    this._vapeTimers = [];
     this._dom = {};
   }
 
@@ -44,70 +50,80 @@ export class UI {
       gateEnter: byId('gate-enter'),
       gateExit: byId('gate-exit'),
       gateExitNote: byId('gate-exit-note'),
-      btnMedia: byId('btn-media'),
-      btnLights: byId('btn-lights'),
-      btnHelp: byId('btn-help'),
-      btnFullscreen: byId('btn-fullscreen'),
-      btnXR: byId('btn-xr'),
-      btnVr: byId('btn-vr'),
-      btnVrLabel: byId('btn-vr')?.querySelector('.btn-label') || null,
-      btnResetView: byId('btn-reset-view'),
-      interactLabel: byId('interact-label'),
-      interactLabelText: byId('interact-label-text'),
+      btnVape: byId('btn-vape'),
+      btnZoomIn: byId('btn-zoom-in'),
+      btnZoomOut: byId('btn-zoom-out'),
+      btnOptions: byId('btn-options'),
+      btnMenu: byId('btn-menu'),
       backdrop: byId('panel-backdrop'),
       panels: {
-        media: byId('panel-media'),
-        lights: byId('panel-lights'),
+        menu: byId('panel-menu'),
+        options: byId('panel-options'),
         help: byId('panel-help'),
       },
-      mediaChoose: byId('media-choose'),
-      mediaSpread: byId('media-spread'),
-      mediaUrlInput: byId('media-url-input'),
-      mediaUrlTarget: byId('media-url-target'),
-      mediaUrlLoad: byId('media-url-load'),
-      mediaScreenList: byId('media-screen-list'),
-      mediaPosterList: byId('media-poster-list'),
-      mediaSound: byId('media-sound'),
-      mediaVolume: byId('media-volume'),
-      mediaVolumeValue: byId('media-volume-value'),
-      vapeVolume: byId('vape-volume'),
-      vapeVolumeValue: byId('vape-volume-value'),
-      mediaReset: byId('media-reset'),
-      framingNote: byId('framing-note'),
-      lightsLedColor: byId('lights-led-color'),
-      lightsLedBrightness: byId('lights-led-brightness'),
-      lightsLedBrightnessValue: byId('lights-led-brightness-value'),
-      lightsNeonColor: byId('lights-neon-color'),
-      lightsNeonBrightness: byId('lights-neon-brightness'),
-      lightsNeonBrightnessValue: byId('lights-neon-brightness-value'),
-      lightsScreenGlow: byId('lights-screen-glow'),
-      lightsScreenGlowValue: byId('lights-screen-glow-value'),
-      lightsHaze: byId('lights-haze'),
-      lightsHazeValue: byId('lights-haze-value'),
+      menuScreenList: byId('menu-screen-list'),
+      menuPosterList: byId('menu-poster-list'),
+      menuChoose: byId('menu-choose'),
+      menuSpread: byId('menu-spread'),
+      menuMirrorRow: byId('menu-mirror-row'),
+      menuUrlInput: byId('menu-url-input'),
+      menuUrlTarget: byId('menu-url-target'),
+      menuUrlLoad: byId('menu-url-load'),
+      menuSound: byId('menu-sound'),
+      menuMasterVolume: byId('menu-master-volume'),
+      menuMasterVolumeValue: byId('menu-master-volume-value'),
+      menuMuteAll: byId('menu-mute-all'),
+      menuVapeVolume: byId('menu-vape-volume'),
+      menuVapeVolumeValue: byId('menu-vape-volume-value'),
+      menuIpd: byId('menu-ipd'),
+      menuIpdValue: byId('menu-ipd-value'),
+      menuSmoothing: byId('menu-smoothing'),
+      menuSmoothingValue: byId('menu-smoothing-value'),
+      menuVr: byId('menu-vr'),
+      menuXr: byId('menu-xr'),
+      menuFullscreen: byId('menu-fullscreen'),
+      menuResetMedia: byId('menu-reset-media'),
+      menuHelp: byId('menu-help'),
+      menuResetEverything: byId('menu-reset-everything'),
+      optLedColor: byId('opt-led-color'),
+      optLedBrightness: byId('opt-led-brightness'),
+      optLedBrightnessValue: byId('opt-led-brightness-value'),
+      optNeonColor: byId('opt-neon-color'),
+      optNeonBrightness: byId('opt-neon-brightness'),
+      optNeonBrightnessValue: byId('opt-neon-brightness-value'),
+      optScreenGlow: byId('opt-screen-glow'),
+      optScreenGlowValue: byId('opt-screen-glow-value'),
+      optHaze: byId('opt-haze'),
+      optHazeValue: byId('opt-haze-value'),
+      optHazeColor: byId('opt-haze-color'),
+      propFan: byId('prop-fan'),
+      propLamp: byId('prop-lamp'),
+      propBlinds: byId('prop-blinds'),
+      propRadio: byId('prop-radio'),
+      accNatural: byId('acc-natural'),
       accCalm: byId('acc-calm'),
       accLow: byId('acc-low'),
-      helpTouchables: byId('help-touchables'),
-      btnResetEverything: byId('btn-reset-everything'),
+      helpResetEverything: byId('help-reset-everything'),
       modalReset: byId('modal-reset'),
       resetCancel: byId('reset-cancel'),
       resetConfirm: byId('reset-confirm'),
       toastContainer: byId('toast-container'),
       vrOverlay: byId('vr-overlay'),
-      framingInputs: [...document.querySelectorAll('input[name="framing"]')],
     };
 
     this._bindGate();
     this._bindHud();
     this._bindPanels();
-    this._bindMediaPanel();
-    this._bindLightsPanel();
+    this._buildMenuRows();
+    this._bindMenuPanel();
+    this._bindOptionsPanel();
     this._bindResetModal();
     this._bindBusEvents();
     this._bindHotkeys();
+    this._bindIdle();
     this._syncControls();
     this._syncVrUi(this.vrMode?.active === true);
-    this._renderTouchables();
-    if (this.lastMediaState) this._renderMediaLists();
+    if (this.lastMediaState) this._renderMediaRows(this.lastMediaState);
     return this;
   }
 
@@ -166,32 +182,48 @@ export class UI {
     d.gate?.setAttribute('aria-hidden', 'true');
     d.body.classList.remove('gate-open');
     d.gateEnter?.blur();
-    this.toast('Welcome to your room. Tap any screen or poster to load media.', 'success', 4200);
+    this._wakeUi();
+    this.toast('Welcome to your room. Open the main menu (⋮) to load media onto the monitors.', 'success', 4600);
   }
 
   // -------------------------------------------------------------------- hud
 
   _bindHud() {
     const d = this._dom;
-    d.btnMedia?.addEventListener('click', () => this.togglePanel('media'));
-    d.btnLights?.addEventListener('click', () => this.togglePanel('lights'));
-    d.btnHelp?.addEventListener('click', () => this.togglePanel('help'));
-    d.btnFullscreen?.addEventListener('click', () => this.toggleFullscreen());
-    d.btnVr?.addEventListener('click', () => this.toggleVR());
-    d.btnXR?.addEventListener('click', () => this.enterXR());
-    d.btnResetView?.addEventListener('click', () => this.cameraRig?.resetView());
+    d.btnMenu?.addEventListener('click', () => this.togglePanel('menu'));
+    d.btnOptions?.addEventListener('click', () => this.togglePanel('options'));
+    d.btnZoomIn?.addEventListener('click', () => this.cameraRig?.zoomStep(1));
+    d.btnZoomOut?.addEventListener('click', () => this.cameraRig?.zoomStep(-1));
+    d.btnVape?.addEventListener('click', () => this.triggerVape());
 
     document.addEventListener('fullscreenchange', () => this._syncFullscreenButton());
-    this._syncFullscreenButton();
+  }
+
+  triggerVape() {
+    const btn = this._dom.btnVape;
+    if (btn?.classList.contains('is-cooling')) return;
+    this.bus.emit('vape:pull');
+  }
+
+  _onVapeTriggered(cooldown) {
+    const btn = this._dom.btnVape;
+    if (!btn) return;
+    for (const id of this._vapeTimers) clearTimeout(id);
+    this._vapeTimers = [];
+    const seconds = Math.max(0.5, Number(cooldown) || 3);
+    btn.classList.add('is-cooling', 'is-puffing');
+    this._vapeTimers.push(setTimeout(() => btn.classList.remove('is-puffing'), 1400));
+    this._vapeTimers.push(
+      setTimeout(() => {
+        btn.classList.remove('is-cooling');
+      }, seconds * 1000),
+    );
   }
 
   _syncFullscreenButton() {
-    const btn = this._dom.btnFullscreen;
+    const btn = this._dom.menuFullscreen;
     if (!btn) return;
-    const active = Boolean(document.fullscreenElement);
-    btn.setAttribute('aria-pressed', String(active));
-    btn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Toggle fullscreen');
-    btn.title = active ? 'Exit fullscreen (F)' : 'Fullscreen (F)';
+    btn.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Toggle fullscreen';
   }
 
   async toggleFullscreen() {
@@ -223,6 +255,31 @@ export class UI {
     }
   }
 
+  // ------------------------------------------------------------- idle fade
+
+  _bindIdle() {
+    const wake = () => this._wakeUi();
+    window.addEventListener('pointermove', wake, { passive: true });
+    window.addEventListener('pointerdown', wake, { passive: true });
+    window.addEventListener('touchstart', wake, { passive: true });
+    window.addEventListener('keydown', wake, { passive: true });
+    window.addEventListener('wheel', wake, { passive: true });
+    this._wakeUi();
+  }
+
+  _wakeUi() {
+    if (this._idleTimer) clearTimeout(this._idleTimer);
+    this._idleTimer = null;
+    const body = this._dom.body || document.body;
+    body.classList.remove('ui-idle');
+    if (this.gateOpen || this.vrMode?.active) return;
+    this._idleTimer = setTimeout(() => {
+      this._idleTimer = null;
+      if (this.openPanelName || this.modalOpen || this.gateOpen || this.vrMode?.active) return;
+      body.classList.add('ui-idle');
+    }, IDLE_MS);
+  }
+
   // ----------------------------------------------------------------- panels
 
   _bindPanels() {
@@ -249,6 +306,9 @@ export class UI {
     const panel = d.panels[name];
     if (!panel || this.gateOpen || this.vrMode?.active) return;
     if (!this.openPanelName) this.lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (this._idleTimer) clearTimeout(this._idleTimer);
+    this._idleTimer = null;
+    d.body.classList.remove('ui-idle');
 
     for (const [key, el] of Object.entries(d.panels)) {
       const isOpen = key === name;
@@ -261,11 +321,10 @@ export class UI {
     this.openPanelName = name;
 
     for (const [key, id] of Object.entries(PANEL_BUTTONS)) {
-      const btn = d[`btn${key[0].toUpperCase()}${key.slice(1)}`] || document.getElementById(id);
-      btn?.setAttribute('aria-expanded', String(key === name));
+      document.getElementById(id)?.setAttribute('aria-expanded', String(key === name));
     }
 
-    if (name === 'media' && this.lastMediaState) this._renderMediaLists();
+    if (name === 'menu' && this.lastMediaState) this._renderMediaRows(this.lastMediaState);
     requestAnimationFrame(() => panel.focus({ preventScroll: true }));
   }
 
@@ -283,6 +342,8 @@ export class UI {
 
     for (const id of Object.values(PANEL_BUTTONS)) document.getElementById(id)?.setAttribute('aria-expanded', 'false');
 
+    this._wakeUi();
+
     const target = this.lastFocus;
     this.lastFocus = null;
     if (restoreFocus && target && document.contains(target)) {
@@ -294,45 +355,252 @@ export class UI {
     }
   }
 
-  // ------------------------------------------------------------ media panel
+  // ------------------------------------------------------------- main menu
 
-  _bindMediaPanel() {
+  _buildMenuRows() {
     const d = this._dom;
+    if (d.menuScreenList) {
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < SCREEN_COUNT; i++) {
+        const row = this._createMediaRow('screen', i);
+        this._screenRows.push(row);
+        frag.appendChild(row.root);
+      }
+      d.menuScreenList.replaceChildren(frag);
+    }
+    if (d.menuPosterList) {
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < POSTER_COUNT; i++) {
+        const row = this._createMediaRow('poster', i);
+        this._posterRows.push(row);
+        frag.appendChild(row.root);
+      }
+      d.menuPosterList.replaceChildren(frag);
+    }
+    this._renderMediaRows({ screens: [], posters: [], framing: 'fill' });
+  }
 
-    d.mediaChoose?.addEventListener('click', () => this.media?.openPanelPicker());
-    d.mediaSpread?.addEventListener('click', () => this.media?.spreadCurrentFiles());
+  _createMediaRow(kind, index) {
+    const root = document.createElement('div');
+    root.className = 'media-row';
+    root.dataset.dropZone = 'true';
+    root.dataset.kind = kind;
+    root.dataset.index = String(index);
 
-    for (const input of d.framingInputs) {
-      input.addEventListener('change', () => {
-        if (input.checked) this.settings.set('media.framing', input.value);
+    const main = document.createElement('div');
+    main.className = 'media-row-main';
+
+    const thumb = document.createElement('div');
+    thumb.className = 'media-thumb';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.draggable = false;
+    img.hidden = true;
+    const badge = document.createElement('span');
+    badge.className = 'media-thumb-badge';
+    badge.textContent = kind === 'screen' ? String(index + 1) : `P${index + 1}`;
+    thumb.append(img, badge);
+
+    const info = document.createElement('div');
+    info.className = 'media-info';
+    const title = document.createElement('span');
+    title.className = 'media-title';
+    title.textContent = kind === 'screen' ? `Screen ${index + 1}` : `Poster ${index + 1}`;
+    const name = document.createElement('span');
+    name.className = 'media-name';
+    name.textContent = 'Empty';
+    info.append(title, name);
+
+    const actions = document.createElement('div');
+    actions.className = 'media-actions';
+    const pick = makeButton('btn btn-small btn-ghost', 'Choose…');
+    pick.addEventListener('click', () => this.media?.openPicker({ kind, index }));
+    const clear = makeButton('btn btn-small btn-ghost', 'Clear');
+    clear.addEventListener('click', () => {
+      if (kind === 'screen') this.media?.clearScreen(index);
+      else this.media?.clearPoster(index);
+    });
+    actions.append(pick, clear);
+
+    main.append(thumb, info, actions);
+    root.appendChild(main);
+
+    const row = { kind, index, root, img, badge, title, name, pick, clear, _thumbSrc: null };
+
+    if (kind === 'screen') {
+      const controls = document.createElement('div');
+      controls.className = 'media-row-controls';
+
+      const power = makeButton('chip-btn', 'On');
+      power.dataset.act = 'power';
+      power.addEventListener('click', () => this.media?.toggleScreenPower(index));
+
+      const mute = makeButton('chip-btn', 'Mute');
+      mute.dataset.act = 'mute';
+      mute.addEventListener('click', () => {
+        const muted = Boolean(this.settings.state.screens.muted[index]);
+        this.media?.setScreenMuted(index, !muted);
       });
+
+      const volWrap = document.createElement('label');
+      volWrap.className = 'mini-range';
+      const volLabel = document.createElement('span');
+      volLabel.className = 'sr-only';
+      volLabel.textContent = `Screen ${index + 1} volume`;
+      const volume = document.createElement('input');
+      volume.type = 'range';
+      volume.min = '0';
+      volume.max = '1';
+      volume.step = '0.05';
+      volume.value = '1';
+      volume.dataset.act = 'volume';
+      volume.addEventListener('input', () => this.media?.setScreenVolume(index, Number(volume.value)));
+      volWrap.append(volLabel, volume);
+
+      const seg = document.createElement('div');
+      seg.className = 'seg';
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', `Screen ${index + 1} framing`);
+      const fill = makeButton('seg-btn', 'Fill');
+      fill.dataset.act = 'fill';
+      fill.addEventListener('click', () => this.media?.setScreenFraming(index, 'fill'));
+      const whole = makeButton('seg-btn', 'Whole');
+      whole.dataset.act = 'whole';
+      whole.addEventListener('click', () => this.media?.setScreenFraming(index, 'whole'));
+      seg.append(fill, whole);
+
+      controls.append(power, mute, volWrap, seg);
+      root.appendChild(controls);
+      Object.assign(row, { power, mute, volume, fill, whole });
     }
 
-    d.mediaUrlLoad?.addEventListener('click', () => this._loadUrlFromInput());
-    d.mediaUrlInput?.addEventListener('keydown', (event) => {
+    // Dragging files onto a row loads them onto that monitor / poster.
+    const hasFiles = (event) => Array.from(event.dataTransfer?.types || []).includes('Files');
+    root.addEventListener('dragenter', (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      root.classList.add('is-dragover');
+    });
+    root.addEventListener('dragover', (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      root.classList.add('is-dragover');
+    });
+    root.addEventListener('dragleave', (event) => {
+      if (!root.contains(event.relatedTarget)) root.classList.remove('is-dragover');
+    });
+    root.addEventListener('drop', (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      root.classList.remove('is-dragover');
+      const files = event.dataTransfer?.files ? [...event.dataTransfer.files] : [];
+      if (!files.length) return;
+      this.media?.handleFiles(files, { kind, index });
+    });
+
+    return row;
+  }
+
+  _renderMediaRows(state) {
+    if (!state) return;
+    const mirrorRow = state.framing === 'mirrorRow' || this.settings.state.media.framing === 'mirrorRow';
+    const screens = Array.isArray(state.screens) ? state.screens : [];
+    const posters = Array.isArray(state.posters) ? state.posters : [];
+    for (let i = 0; i < this._screenRows.length; i++) this._updateMediaRow(this._screenRows[i], screens[i] || null, mirrorRow);
+    for (let i = 0; i < this._posterRows.length; i++) this._updateMediaRow(this._posterRows[i], posters[i] || null, false);
+  }
+
+  _updateMediaRow(row, item, mirrorRow) {
+    const has = Boolean(item && item.id);
+    row.root.classList.toggle('is-filled', has);
+
+    const thumbSrc = item?.thumb || null;
+    if (thumbSrc !== row._thumbSrc) {
+      row._thumbSrc = thumbSrc;
+      if (thumbSrc) row.img.src = thumbSrc;
+      else row.img.removeAttribute('src');
+    }
+    row.img.hidden = !thumbSrc;
+    row.badge.hidden = Boolean(thumbSrc);
+
+    const label = row.kind === 'screen' ? `screen ${row.index + 1}` : `poster ${row.index + 1}`;
+    row.title.textContent = item?.title || (row.kind === 'screen' ? `Screen ${row.index + 1}` : `Poster ${row.index + 1}`);
+    if (item?.name) row.name.textContent = item.name;
+    else if (row.kind === 'screen' && mirrorRow) row.name.textContent = 'Empty row — choose or drop a file';
+    else row.name.textContent = 'Empty — placeholder art';
+    row.name.title = item?.name || '';
+    row.clear.disabled = !has;
+    row.pick.setAttribute('aria-label', `Choose a file for ${label}`);
+
+    if (row.kind !== 'screen') return;
+
+    const power = item ? item.power !== false : true;
+    row.power.textContent = power ? 'On' : 'Off';
+    row.power.classList.toggle('is-on', power);
+    row.power.setAttribute('aria-pressed', String(power));
+    row.power.setAttribute('aria-label', `Screen ${row.index + 1} power`);
+
+    const muted = Boolean(item?.muted);
+    row.mute.textContent = muted ? 'Muted' : 'Mute';
+    row.mute.classList.toggle('is-on', muted);
+    row.mute.setAttribute('aria-pressed', String(muted));
+    row.mute.setAttribute('aria-label', `Mute screen ${row.index + 1}`);
+
+    if (document.activeElement !== row.volume) {
+      const value = String(item ? clamp(Number(item.volume), 0, 1) : 1);
+      if (row.volume.value !== value) row.volume.value = value;
+    }
+
+    const framing = item?.framing === 'whole' ? 'whole' : 'fill';
+    row.fill.classList.toggle('is-active', framing === 'fill');
+    row.whole.classList.toggle('is-active', framing === 'whole');
+    row.fill.setAttribute('aria-pressed', String(framing === 'fill'));
+    row.whole.setAttribute('aria-pressed', String(framing === 'whole'));
+  }
+
+  _bindMenuPanel() {
+    const d = this._dom;
+
+    d.menuChoose?.addEventListener('click', () => this.media?.openPanelPicker());
+    d.menuSpread?.addEventListener('click', () => this.media?.spreadCurrentFiles());
+    d.menuMirrorRow?.addEventListener('change', () => {
+      this.settings.set('media.framing', d.menuMirrorRow.checked ? 'mirrorRow' : 'fill');
+    });
+
+    d.menuUrlLoad?.addEventListener('click', () => this._loadUrlFromInput());
+    d.menuUrlInput?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
         this._loadUrlFromInput();
       }
     });
 
-    d.mediaSound?.addEventListener('change', () => {
-      this.settings.set('media.soundOn', d.mediaSound.checked);
-    });
-    d.mediaVolume?.addEventListener('input', () => {
-      this.settings.set('media.volume', Number(d.mediaVolume.value));
-    });
-    d.vapeVolume?.addEventListener('input', () => {
-      this.settings.set('media.vapeVolume', Number(d.vapeVolume.value));
-    });
+    d.menuSound?.addEventListener('change', () => this.settings.set('media.soundOn', d.menuSound.checked));
+    d.menuMuteAll?.addEventListener('change', () => this.settings.set('media.muted', d.menuMuteAll.checked));
+    d.menuMasterVolume?.addEventListener('input', () => this.settings.set('media.volume', Number(d.menuMasterVolume.value)));
+    d.menuVapeVolume?.addEventListener('input', () => this.settings.set('media.vapeVolume', Number(d.menuVapeVolume.value)));
 
-    d.mediaReset?.addEventListener('click', () => this.media?.clearEverything());
+    d.menuIpd?.addEventListener('input', () => this.settings.set('vr.ipd', Number(d.menuIpd.value)));
+    d.menuSmoothing?.addEventListener('input', () => this.settings.set('vr.smoothing', Number(d.menuSmoothing.value)));
+
+    d.menuVr?.addEventListener('change', () => {
+      if (d.menuVr.checked) this.toggleVR();
+      else if (this.vrMode?.active && !this.vrMode.usingXR) this.vrMode.exitSBS();
+      else this._syncVrUi(this.vrMode?.active === true);
+    });
+    d.menuXr?.addEventListener('click', () => this.enterXR());
+    d.menuFullscreen?.addEventListener('click', () => this.toggleFullscreen());
+
+    d.menuResetMedia?.addEventListener('click', () => this.media?.clearEverything());
+    d.menuHelp?.addEventListener('click', () => this.openPanel('help'));
+    d.menuResetEverything?.addEventListener('click', () => this.openResetModal());
   }
 
   async _loadUrlFromInput() {
     const d = this._dom;
-    const input = d.mediaUrlInput;
-    const button = d.mediaUrlLoad;
+    const input = d.menuUrlInput;
+    const button = d.menuUrlLoad;
     if (!input || !button || button.disabled) return;
 
     const raw = input.value.trim();
@@ -342,7 +610,7 @@ export class UI {
       return;
     }
 
-    const [kindRaw, indexRaw] = String(d.mediaUrlTarget?.value || 'screen:0').split(':');
+    const [kindRaw, indexRaw] = String(d.menuUrlTarget?.value || 'screen:0').split(':');
     const target = { kind: kindRaw === 'poster' ? 'poster' : 'screen', index: Number(indexRaw) || 0 };
 
     const originalLabel = button.textContent;
@@ -357,75 +625,9 @@ export class UI {
     }
   }
 
-  _renderMediaLists() {
-    const d = this._dom;
-    const state = this.lastMediaState;
-    if (!state) return;
-    this._renderedFraming = this.settings.state.media.framing;
-    this._renderMediaList(d.mediaScreenList, state.screens, 'screen');
-    this._renderMediaList(d.mediaPosterList, state.posters, 'poster');
-  }
+  // ---------------------------------------------------------------- options
 
-  _renderMediaList(container, items, kind) {
-    if (!container) return;
-    const list = Array.isArray(items) ? items : [];
-    const fragment = document.createDocumentFragment();
-    const total = kind === 'screen' ? 9 : 4;
-    const threeAcross = kind === 'screen' && this.settings.state.media.framing === 'threeAcross';
-
-    for (let i = 0; i < total; i++) {
-      const item = list[i] || null;
-      const row = document.createElement('div');
-      row.className = `item-row${item ? ' is-filled' : ''}`;
-
-      const badge = document.createElement('span');
-      badge.className = 'item-badge';
-      badge.setAttribute('aria-hidden', 'true');
-      badge.textContent = kind === 'screen' ? String(i + 1) : `P${i + 1}`;
-
-      const info = document.createElement('span');
-      info.className = 'item-info';
-
-      const title = document.createElement('span');
-      title.className = 'item-title';
-      title.textContent = kind === 'screen' ? `Screen ${i + 1}` : `Poster ${i + 1}`;
-
-      const name = document.createElement('span');
-      name.className = 'item-name';
-      name.textContent = item
-        ? item.name || 'Untitled'
-        : kind === 'screen'
-          ? threeAcross
-            ? 'Empty row'
-            : 'Empty — tap in the room to load'
-          : 'Empty — tap in the room to load';
-
-      info.append(title, name);
-
-      const clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = 'item-clear';
-      clear.textContent = 'Clear';
-      clear.disabled = !item;
-      clear.setAttribute(
-        'aria-label',
-        item ? `Clear ${kind === 'screen' ? `screen ${i + 1}` : `poster ${i + 1}`}` : '',
-      );
-      clear.addEventListener('click', () => {
-        if (kind === 'screen') this.media.clearScreen(i);
-        else this.media.clearPoster(i);
-      });
-
-      row.append(badge, info, clear);
-      fragment.appendChild(row);
-    }
-
-    container.replaceChildren(fragment);
-  }
-
-  // ----------------------------------------------------------- lights panel
-
-  _bindLightsPanel() {
+  _bindOptionsPanel() {
     const d = this._dom;
     const range = (el, path) => {
       el?.addEventListener('input', () => this.settings.set(path, Number(el.value)));
@@ -437,12 +639,20 @@ export class UI {
       el?.addEventListener('change', () => this.settings.set(path, el.checked));
     };
 
-    color(d.lightsLedColor, 'lights.ledColor');
-    range(d.lightsLedBrightness, 'lights.ledBrightness');
-    color(d.lightsNeonColor, 'lights.neonColor');
-    range(d.lightsNeonBrightness, 'lights.neonBrightness');
-    range(d.lightsScreenGlow, 'lights.screenGlow');
-    range(d.lightsHaze, 'lights.haze');
+    color(d.optLedColor, 'lights.ledColor');
+    range(d.optLedBrightness, 'lights.ledBrightness');
+    color(d.optNeonColor, 'lights.neonColor');
+    range(d.optNeonBrightness, 'lights.neonBrightness');
+    range(d.optScreenGlow, 'lights.screenGlow');
+    range(d.optHaze, 'lights.haze');
+    color(d.optHazeColor, 'lights.hazeColor');
+
+    toggle(d.propFan, 'props.fanOn');
+    toggle(d.propLamp, 'props.lampOn');
+    toggle(d.propBlinds, 'props.blindsOpen');
+    toggle(d.propRadio, 'props.radioOn');
+
+    toggle(d.accNatural, 'accessibility.naturalMovement');
     toggle(d.accCalm, 'accessibility.calmMode');
     toggle(d.accLow, 'accessibility.lowQuality');
   }
@@ -451,7 +661,8 @@ export class UI {
 
   _bindResetModal() {
     const d = this._dom;
-    d.btnResetEverything?.addEventListener('click', () => this.openResetModal());
+    const openers = [d.menuResetEverything, d.helpResetEverything].filter(Boolean);
+    for (const btn of openers) btn.addEventListener('click', () => this.openResetModal());
     d.resetCancel?.addEventListener('click', () => this.closeResetModal());
     d.resetConfirm?.addEventListener('click', () => {
       this.closeResetModal({ restoreFocus: false });
@@ -498,21 +709,25 @@ export class UI {
     const bus = this.bus;
     bus.on('ui:toast', ({ message, type, duration } = {}) => this.toast(message, type, duration));
     bus.on('settings:changed', () => this._syncControls());
-    bus.on('interact:label', (state) => this._positionLabel(state));
-    bus.on('interact:registry', () => this._renderTouchables());
     bus.on('media:changed', (payload) => {
       this.lastMediaState = payload;
-      this._renderMediaLists();
+      this._renderMediaRows(payload);
     });
+    bus.on('vape:triggered', ({ cooldown } = {}) => this._onVapeTriggered(cooldown));
     bus.on('vr:changed', ({ active } = {}) => {
       if (active) {
         this.closePanel({ restoreFocus: false });
         this.closeResetModal({ restoreFocus: false });
+        if (this._idleTimer) clearTimeout(this._idleTimer);
+        this._idleTimer = null;
+        this._dom.body.classList.remove('ui-idle');
+      } else {
+        this._wakeUi();
       }
       this._syncVrUi(Boolean(active));
     });
     bus.on('vr:xrSupport', ({ supported } = {}) => {
-      if (this._dom.btnXR) this._dom.btnXR.hidden = !supported;
+      if (this._dom.menuXr) this._dom.menuXr.hidden = !supported;
     });
   }
 
@@ -521,41 +736,53 @@ export class UI {
     const s = this.settings.state;
     const pct = (v) => `${Math.round(clamp(Number(v) || 0, 0, 1) * 100)}%`;
 
-    for (const input of d.framingInputs) input.checked = input.value === s.media.framing;
-    if (d.framingNote) d.framingNote.textContent = FRAMING_NOTES[s.media.framing] || FRAMING_NOTES.fill;
+    if (d.menuMirrorRow) d.menuMirrorRow.checked = s.media.framing === 'mirrorRow';
+    if (d.menuSound) d.menuSound.checked = Boolean(s.media.soundOn);
+    if (d.menuMuteAll) d.menuMuteAll.checked = Boolean(s.media.muted);
+    if (d.menuMasterVolume) d.menuMasterVolume.value = String(s.media.volume);
+    if (d.menuMasterVolumeValue) d.menuMasterVolumeValue.textContent = pct(s.media.volume);
+    if (d.menuVapeVolume) d.menuVapeVolume.value = String(s.media.vapeVolume);
+    if (d.menuVapeVolumeValue) d.menuVapeVolumeValue.textContent = pct(s.media.vapeVolume);
 
-    if (d.mediaSound) d.mediaSound.checked = s.media.soundOn;
-    if (d.mediaVolume) d.mediaVolume.value = String(s.media.volume);
-    if (d.mediaVolumeValue) d.mediaVolumeValue.textContent = pct(s.media.volume);
-    if (d.vapeVolume) d.vapeVolume.value = String(s.media.vapeVolume);
-    if (d.vapeVolumeValue) d.vapeVolumeValue.textContent = pct(s.media.vapeVolume);
+    if (d.menuIpd) d.menuIpd.value = String(s.vr.ipd);
+    if (d.menuIpdValue) d.menuIpdValue.textContent = `${Math.round(s.vr.ipd)} mm`;
+    if (d.menuSmoothing) d.menuSmoothing.value = String(s.vr.smoothing);
+    if (d.menuSmoothingValue) d.menuSmoothingValue.textContent = pct(s.vr.smoothing);
 
-    if (d.lightsLedColor) d.lightsLedColor.value = s.lights.ledColor;
-    if (d.lightsLedBrightness) d.lightsLedBrightness.value = String(s.lights.ledBrightness);
-    if (d.lightsLedBrightnessValue) d.lightsLedBrightnessValue.textContent = pct(s.lights.ledBrightness);
-    if (d.lightsNeonColor) d.lightsNeonColor.value = s.lights.neonColor;
-    if (d.lightsNeonBrightness) d.lightsNeonBrightness.value = String(s.lights.neonBrightness);
-    if (d.lightsNeonBrightnessValue) d.lightsNeonBrightnessValue.textContent = pct(s.lights.neonBrightness);
-    if (d.lightsScreenGlow) d.lightsScreenGlow.value = String(clamp(s.lights.screenGlow, 0, 1));
-    if (d.lightsScreenGlowValue) d.lightsScreenGlowValue.textContent = pct(s.lights.screenGlow);
-    if (d.lightsHaze) d.lightsHaze.value = String(s.lights.haze);
-    if (d.lightsHazeValue) d.lightsHazeValue.textContent = pct(s.lights.haze);
+    if (d.optLedColor) d.optLedColor.value = s.lights.ledColor;
+    if (d.optLedBrightness) d.optLedBrightness.value = String(s.lights.ledBrightness);
+    if (d.optLedBrightnessValue) d.optLedBrightnessValue.textContent = pct(s.lights.ledBrightness);
+    if (d.optNeonColor) d.optNeonColor.value = s.lights.neonColor;
+    if (d.optNeonBrightness) d.optNeonBrightness.value = String(s.lights.neonBrightness);
+    if (d.optNeonBrightnessValue) d.optNeonBrightnessValue.textContent = pct(s.lights.neonBrightness);
+    if (d.optScreenGlow) d.optScreenGlow.value = String(clamp(s.lights.screenGlow, 0, 1));
+    if (d.optScreenGlowValue) d.optScreenGlowValue.textContent = pct(s.lights.screenGlow);
+    if (d.optHaze) d.optHaze.value = String(s.lights.haze);
+    if (d.optHazeValue) d.optHazeValue.textContent = pct(s.lights.haze);
+    if (d.optHazeColor) d.optHazeColor.value = s.lights.hazeColor;
 
-    if (d.accCalm) d.accCalm.checked = s.accessibility.calmMode;
-    if (d.accLow) d.accLow.checked = s.accessibility.lowQuality;
+    if (d.propFan) d.propFan.checked = s.props.fanOn !== false;
+    if (d.propLamp) d.propLamp.checked = s.props.lampOn !== false;
+    if (d.propBlinds) d.propBlinds.checked = s.props.blindsOpen !== false;
+    if (d.propRadio) d.propRadio.checked = Boolean(s.props.radioOn);
 
-    if (this.lastMediaState && this._renderedFraming !== s.media.framing) this._renderMediaLists();
+    if (d.accNatural) d.accNatural.checked = s.accessibility.naturalMovement !== false;
+    if (d.accCalm) d.accCalm.checked = Boolean(s.accessibility.calmMode);
+    if (d.accLow) d.accLow.checked = Boolean(s.accessibility.lowQuality);
   }
 
   _syncVrUi(active) {
     const d = this._dom;
-    d.btnVr?.setAttribute('aria-pressed', String(active && !this.vrMode?.usingXR));
-    if (d.btnVrLabel) d.btnVrLabel.textContent = active && !this.vrMode?.usingXR ? 'Exit VR' : 'Enter VR';
+    const inVr = Boolean(active) && !this.vrMode?.usingXR;
+    if (d.menuVr) d.menuVr.checked = inVr;
     d.vrOverlay?.setAttribute('aria-hidden', String(!active));
   }
 
   async toggleVR() {
-    if (this.gateOpen || !this.vrMode || this.vrMode.usingXR) return;
+    if (this.gateOpen || !this.vrMode || this.vrMode.usingXR) {
+      this._syncVrUi(this.vrMode?.active === true);
+      return;
+    }
     if (!this.vrMode.active) {
       this.closePanel({ restoreFocus: false });
       this.closeResetModal({ restoreFocus: false });
@@ -566,6 +793,7 @@ export class UI {
       console.warn('[UI] VR toggle failed', error);
       this.toast('VR mode could not start on this device.', 'error');
     }
+    this._syncVrUi(this.vrMode?.active === true);
   }
 
   async enterXR() {
@@ -577,67 +805,6 @@ export class UI {
     } catch (error) {
       console.warn('[UI] WebXR entry failed', error);
     }
-  }
-
-  // --------------------------------------------------------------- touchables
-
-  _renderTouchables() {
-    const container = this._dom.helpTouchables;
-    if (!container || !this.interaction) return;
-    const entries = this.interaction.getEntries();
-    const fragment = document.createDocumentFragment();
-
-    for (const entry of entries) {
-      const card = document.createElement('div');
-      card.className = `touchable kind-${entry.kind || 'prop'}`;
-
-      const head = document.createElement('div');
-      head.className = 'touchable-head';
-
-      const kindBadge = document.createElement('span');
-      kindBadge.className = 'touchable-kind';
-      kindBadge.textContent = entry.kind === 'screen' ? 'Screen' : entry.kind === 'poster' ? 'Poster' : 'Prop';
-
-      const title = document.createElement('span');
-      title.className = 'touchable-title';
-      title.textContent = entry.title || 'Touchable';
-
-      head.append(kindBadge, title);
-
-      const help = document.createElement('span');
-      help.className = 'touchable-help';
-      help.textContent = entry.help || '';
-
-      card.append(head, help);
-      fragment.appendChild(card);
-    }
-
-    if (!entries.length) {
-      const empty = document.createElement('p');
-      empty.className = 'note';
-      empty.textContent = 'Touchable items are still loading…';
-      fragment.appendChild(empty);
-    }
-    container.replaceChildren(fragment);
-  }
-
-  // ------------------------------------------------------------- interact label
-
-  _positionLabel(state) {
-    const el = this._dom.interactLabel;
-    const text = this._dom.interactLabelText;
-    if (!el || !text) return;
-    if (!state || !state.text) {
-      el.classList.remove('is-visible');
-      return;
-    }
-    text.textContent = state.text;
-    el.className = `interact-label kind-${state.kind || 'screen'} is-visible`;
-    const maxX = Math.max(120, window.innerWidth - 120);
-    const x = clamp(Number(state.x) || 0, Math.min(120, maxX), maxX);
-    const y = clamp(Number(state.y) || 0, 86, Math.max(96, window.innerHeight - 78));
-    el.style.left = `${Math.round(x)}px`;
-    el.style.top = `${Math.round(y)}px`;
   }
 
   // ------------------------------------------------------------------- toasts
@@ -705,10 +872,10 @@ export class UI {
 
     if (key === 'm') {
       event.preventDefault();
-      this.togglePanel('media');
+      this.togglePanel('menu');
     } else if (key === 'l') {
       event.preventDefault();
-      this.togglePanel('lights');
+      this.togglePanel('options');
     } else if (event.key === '?') {
       event.preventDefault();
       this.togglePanel('help');

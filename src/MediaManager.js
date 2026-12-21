@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { POSTER_COUNT, POSTERS, SCREEN_COUNT, SCREEN_GRID, screenPosition } from './constants.js';
+import { MIRROR_ROWS, POSTER_COUNT, POSTERS, SCREEN_COUNT, SCREENS } from './constants.js';
 import { clamp, uid } from './utils/math.js';
+import { createMonitor } from './MonitorFactory.js';
 import {
   applyCoverUV,
-  averageColorOfCanvas,
   createPosterPlaceholder,
   createScreenPlaceholder,
   resetFullUV,
@@ -32,11 +32,15 @@ function truncate(name, max = 26) {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
 
+function rowOf(index) {
+  return MIRROR_ROWS.findIndex((row) => row.includes(index));
+}
+
 /**
- * Owns the 9 screens, 4 posters and every user media item.
- * Files stay on-device: blobs are kept in memory through object URLs and mirrored
- * into IndexedDB for reloads. Average colours are sampled periodically and sent
- * to Lighting through the `media:screenColor` event.
+ * Owns the nine monitor assemblies, the four poster frames and every user media
+ * item. Files stay on-device: blobs live in memory via object URLs and are
+ * mirrored into IndexedDB for reloads. Average colours are sampled periodically
+ * and sent to Lighting through `media:screenColor` (with power state).
  */
 export class MediaManager {
   constructor({ scene, bus, settings, db, renderer, cameraRig, domElement }) {
@@ -54,7 +58,6 @@ export class MediaManager {
     this.screenIds = Array(SCREEN_COUNT).fill(null);
     this.posterIds = Array(POSTER_COUNT).fill(null);
     this.pendingPicker = null;
-    this._dropTarget = null;
     this._sampleTimer = SAMPLE_SECONDS;
     this._warnedPersistence = false;
     this._restoring = false;
@@ -63,14 +66,12 @@ export class MediaManager {
     this.sampleCanvas.width = 24;
     this.sampleCanvas.height = 24;
     this.sampleCtx = this.sampleCanvas.getContext('2d', { willReadFrequently: true });
-    this.raycaster = new THREE.Raycaster();
+
     this.videoHost = document.getElementById('video-host') || document.body.appendChild(document.createElement('div'));
     this.videoHost.className = 'video-host';
 
-    this.frameMaterial = new THREE.MeshStandardMaterial({ color: 0x08090f, roughness: 0.4, metalness: 0.68 });
-    this.posterFrameMaterial = new THREE.MeshStandardMaterial({ color: 0x3a2c27, roughness: 0.46, metalness: 0.38 });
-    this.posterLinerMaterial = new THREE.MeshStandardMaterial({ color: 0x8a6e4c, roughness: 0.36, metalness: 0.62 });
-    this.glassMaterial = new THREE.MeshBasicMaterial({ color: 0x020308, toneMapped: false });
+    this.posterFrameMaterial = new THREE.MeshStandardMaterial({ color: 0x2c2226, roughness: 0.46, metalness: 0.42 });
+    this.posterLinerMaterial = new THREE.MeshStandardMaterial({ color: 0xc9a98c, roughness: 0.42, metalness: 0.55 });
   }
 
   init() {
@@ -85,84 +86,34 @@ export class MediaManager {
   // ---------------------------------------------------------------- displays
 
   _createScreenDisplay(index) {
-    const row = Math.floor(index / SCREEN_GRID.cols);
-    const col = index % SCREEN_GRID.cols;
-    const pos = screenPosition(col, row);
-    const W = SCREEN_GRID.width;
-    const H = SCREEN_GRID.height;
-    const group = new THREE.Group();
-    group.position.set(pos.x, pos.y, pos.z);
-    group.name = `screen-${index}`;
-
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.glassMaterial);
-    glass.position.z = 0.004;
-    group.add(glass);
-
-    const gap = 0.03;
-    const bar = 0.048;
-    const depth = 0.072;
-    const frameParts = [
-      [bar, H + gap * 2 + bar, depth, -(W / 2 + gap + bar / 2), 0],
-      [bar, H + gap * 2 + bar, depth, W / 2 + gap + bar / 2, 0],
-      [W + gap * 2 + bar * 2, bar, depth, 0, H / 2 + gap + bar / 2],
-      [W + gap * 2 + bar * 2, bar, depth, 0, -(H / 2 + gap + bar / 2)],
-    ];
-    for (const [w, h, d, x, y] of frameParts) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.frameMaterial);
-      mesh.position.set(x, y, 0.022);
-      group.add(mesh);
-    }
+    const descriptor = SCREENS[index];
+    const monitor = createMonitor(descriptor);
+    monitor.group.position.set(descriptor.position.x, descriptor.position.y, descriptor.position.z);
+    this.scene.add(monitor.group);
 
     const placeholder = createScreenPlaceholder(index);
-    const geometry = new THREE.PlaneGeometry(1, 1);
-    const material = new THREE.MeshBasicMaterial({ map: placeholder.texture, color: 0xffffff });
-    const mediaMesh = new THREE.Mesh(geometry, material);
-    mediaMesh.position.z = 0.03;
-    mediaMesh.scale.set(W, H, 1);
-    mediaMesh.frustumCulled = false;
-    group.add(mediaMesh);
-
-    const anchor = new THREE.Object3D();
-    anchor.position.set(0, H / 2 + 0.15, 0.08);
-    group.add(anchor);
-
-    this.scene.add(group);
+    monitor.pictureMaterial.map = placeholder.texture;
+    monitor.pictureMaterial.needsUpdate = true;
 
     const display = {
       kind: 'screen',
       index,
-      id: `screen-${index}`,
-      title: `Screen ${index + 1}`,
-      group,
-      mediaMesh,
-      geometry,
-      material,
+      id: descriptor.id,
+      name: descriptor.name,
+      title: `Screen ${index + 1} · ${descriptor.name}`,
+      group: monitor.group,
+      monitor,
+      mediaMesh: monitor.pictureMesh,
+      geometry: monitor.pictureGeometry,
+      material: monitor.pictureMaterial,
       placeholderTexture: placeholder.texture,
       placeholderColor: new THREE.Color(placeholder.avgColor.r, placeholder.avgColor.g, placeholder.avgColor.b),
-      width: W,
-      height: H,
-      aspect: W / H,
-      anchor,
+      width: descriptor.width,
+      height: descriptor.height,
+      aspect: descriptor.width / descriptor.height,
       mediaId: null,
-      focusPoint: new THREE.Vector3(pos.x, pos.y, pos.z + 0.03),
     };
-    mediaMesh.userData.display = { kind: 'screen', index };
     this.screenDisplays.push(display);
-
-    this.bus.emit('interactable:register', {
-      id: display.id,
-      kind: 'screen',
-      index,
-      title: display.title,
-      help: `${display.title} — tap to load media, double-tap to lean in.`,
-      anchor,
-      hitObjects: [mediaMesh],
-      highlightObject: group,
-      highlightPad: 0.035,
-      getLabel: () => this._screenLabel(index),
-      lean: { point: display.focusPoint, fov: 36, distance: 0.52 },
-      onActivate: ({ source }) => this.openPicker({ kind: 'screen', index }, { source }),
-    });
   }
 
   _createPosterDisplay(index) {
@@ -174,56 +125,68 @@ export class MediaManager {
     group.rotation.y = cfg.rotationY;
     group.name = cfg.id;
 
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(W, H), this.glassMaterial);
-    glass.position.z = 0.005;
-    group.add(glass);
-
-    const bar = 0.075;
-    const gap = 0.022;
-    const depth = 0.07;
+    const bar = 0.032;
+    const depth = 0.035;
     const outer = [
-      [bar, H + (gap + bar) * 2, depth, -(W / 2 + gap + bar / 2), 0],
-      [bar, H + (gap + bar) * 2, depth, W / 2 + gap + bar / 2, 0],
-      [W + (gap + bar) * 2, bar, depth, 0, H / 2 + gap + bar / 2],
-      [W + (gap + bar) * 2, bar, depth, 0, -(H / 2 + gap + bar / 2)],
+      [bar, H + bar * 2, depth, -(W / 2 + bar / 2), 0],
+      [bar, H + bar * 2, depth, W / 2 + bar / 2, 0],
+      [W, bar, depth, 0, H / 2 + bar / 2],
+      [W, bar, depth, 0, -(H / 2 + bar / 2)],
     ];
     for (const [w, h, d, x, y] of outer) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.posterFrameMaterial);
-      mesh.position.set(x, y, 0.028);
+      mesh.position.set(x, y, 0.014);
       group.add(mesh);
     }
-    const lip = 0.016;
+    const lip = 0.007;
     const inner = [
-      [lip, H + lip * 2, 0.02, -(W / 2 + lip / 2), 0],
-      [lip, H + lip * 2, 0.02, W / 2 + lip / 2, 0],
-      [W + lip * 2, lip, 0.02, 0, H / 2 + lip / 2],
-      [W + lip * 2, lip, 0.02, 0, -(H / 2 + lip / 2)],
+      [lip, H + lip * 2, 0.012, -(W / 2 + lip / 2), 0],
+      [lip, H + lip * 2, 0.012, W / 2 + lip / 2, 0],
+      [W + lip * 2, lip, 0.012, 0, H / 2 + lip / 2],
+      [W + lip * 2, lip, 0.012, 0, -(H / 2 + lip / 2)],
     ];
     for (const [w, h, d, x, y] of inner) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.posterLinerMaterial);
-      mesh.position.set(x, y, 0.058);
+      mesh.position.set(x, y, 0.022);
       group.add(mesh);
     }
 
     const placeholder = createPosterPlaceholder(index);
     const geometry = new THREE.PlaneGeometry(1, 1);
-    const material = new THREE.MeshBasicMaterial({ map: placeholder.texture, color: 0xffffff });
+    const material = new THREE.MeshBasicMaterial({ map: placeholder.texture, color: 0xffffff, toneMapped: true });
     const mediaMesh = new THREE.Mesh(geometry, material);
-    mediaMesh.position.z = 0.034;
+    mediaMesh.position.z = 0.016;
     mediaMesh.scale.set(W, H, 1);
     mediaMesh.frustumCulled = false;
     group.add(mediaMesh);
 
-    const anchor = new THREE.Object3D();
-    anchor.position.set(0, H / 2 + 0.28, 0.08);
-    group.add(anchor);
+    // Thin glass sheet over the poster.
+    const glass = new THREE.Mesh(
+      geometry,
+      new THREE.MeshPhysicalMaterial({
+        color: 0x141018,
+        roughness: 0.08,
+        metalness: 0,
+        clearcoat: 1,
+        clearcoatRoughness: 0.05,
+        transparent: true,
+        opacity: 0.1,
+        depthWrite: false,
+        envMapIntensity: 1.5,
+      }),
+    );
+    glass.scale.set(W, H, 1);
+    glass.position.z = 0.026;
+    glass.renderOrder = 2;
+    group.add(glass);
 
     this.scene.add(group);
 
-    const display = {
+    this.posterDisplays.push({
       kind: 'poster',
       index,
       id: cfg.id,
+      name: `Poster ${index + 1}`,
       title: `Poster ${index + 1}`,
       group,
       mediaMesh,
@@ -234,36 +197,22 @@ export class MediaManager {
       width: W,
       height: H,
       aspect: W / H,
-      anchor,
       mediaId: null,
-      focusPoint: new THREE.Vector3(cfg.position.x, cfg.position.y, cfg.position.z),
-    };
-    mediaMesh.userData.display = { kind: 'poster', index };
-    this.posterDisplays.push(display);
-
-    this.bus.emit('interactable:register', {
-      id: display.id,
-      kind: 'poster',
-      index,
-      title: display.title,
-      help: `${display.title} — tap to load an image or video, double-tap to lean in.`,
-      anchor,
-      hitObjects: [mediaMesh],
-      highlightObject: group,
-      highlightPad: 0.045,
-      getLabel: () => this._posterLabel(index),
-      lean: { point: display.focusPoint, fov: 40, distance: 0.42 },
-      onActivate: ({ source }) => this.openPicker({ kind: 'poster', index }, { source }),
     });
   }
 
   // --------------------------------------------------------------- resolving
 
-  _resolveScreenEntry(index, framing = this.settings.state.media.framing) {
-    if (framing === 'threeAcross') {
-      const row = Math.floor(index / 3);
-      for (let col = 0; col < 3; col++) {
-        const id = this.screenIds[row * 3 + col];
+  get mirrorRow() {
+    return this.settings.state.media.framing === 'mirrorRow';
+  }
+
+  _resolveScreenEntry(index) {
+    const screens = this.settings.state.screens;
+    if (this.mirrorRow) {
+      const row = MIRROR_ROWS[rowOf(index)] || [index];
+      for (const i of row) {
+        const id = this.screenIds[i];
         if (id && this.media.has(id)) return this.media.get(id);
       }
       return null;
@@ -272,30 +221,19 @@ export class MediaManager {
     return id && this.media.has(id) ? this.media.get(id) : null;
   }
 
-  _screenLabel(index) {
-    const entry = this._resolveScreenEntry(index);
-    if (entry) return `Screen ${index + 1} · ${truncate(entry.name)} · tap to replace`;
-    return `Screen ${index + 1} · empty — tap to load media`;
-  }
-
-  _posterLabel(index) {
-    const id = this.posterIds[index];
-    const entry = id ? this.media.get(id) : null;
-    if (entry) return `Poster ${index + 1} · ${truncate(entry.name)} · tap to replace`;
-    return `Poster ${index + 1} · empty — tap to load art`;
-  }
-
-  _targetLabel(target) {
-    return target.kind === 'poster' ? `Poster ${target.index + 1}` : `Screen ${target.index + 1}`;
+  _screenFit(index) {
+    const f = this.settings.state.screens.framing[index];
+    return f === 'whole' ? 'whole' : 'fill';
   }
 
   // -------------------------------------------------------- display updating
 
-  _applyToDisplay(display, entry, framing) {
+  _applyToDisplay(display, entry, fit, powered = true) {
     display.mediaId = entry?.id ?? null;
+    if (display.monitor) display.monitor.setPowered(Boolean(powered));
     if (!entry) {
       display.material.map = display.placeholderTexture;
-      display.material.color.setScalar(0.94);
+      display.material.color.setScalar(0.92);
       resetFullUV(display.geometry);
       display.mediaMesh.scale.set(display.width, display.height, 1);
       display.material.needsUpdate = true;
@@ -305,7 +243,7 @@ export class MediaManager {
     const srcAspect = clamp(entry.aspect || 16 / 9, 0.05, 20);
     display.material.map = entry.texture;
     display.material.color.setScalar(1.24);
-    if (framing === 'whole') {
+    if (fit === 'whole') {
       let w = display.width;
       let h = display.height;
       if (srcAspect > display.aspect) h = display.width / srcAspect;
@@ -320,43 +258,108 @@ export class MediaManager {
   }
 
   _refreshDisplays(emit = true) {
-    const framing = this.settings.state.media.framing;
-    const fit = framing === 'whole' ? 'whole' : 'fill';
+    const screens = this.settings.state.screens;
     for (let i = 0; i < SCREEN_COUNT; i++) {
-      this._applyToDisplay(this.screenDisplays[i], this._resolveScreenEntry(i, framing), fit);
+      this._applyToDisplay(this.screenDisplays[i], this._resolveScreenEntry(i), this._screenFit(i), screens.power[i] !== false);
     }
     for (let i = 0; i < POSTER_COUNT; i++) {
       const id = this.posterIds[i];
       const entry = id ? this.media.get(id) : null;
-      this._applyToDisplay(this.posterDisplays[i], entry || null, fit);
+      this._applyToDisplay(this.posterDisplays[i], entry || null, 'fill', true);
     }
+    this._syncVideoPlayback();
     if (emit) {
       this._emitColors();
       this._emitChanged();
     }
   }
 
+  _thumbFor(entry) {
+    if (!entry) return null;
+    if (entry.thumb !== undefined) return entry.thumb;
+    try {
+      const isVideo = entry.kind === 'video';
+      const src = isVideo ? entry.video : entry.image;
+      const sw = isVideo ? entry.video?.videoWidth || 0 : entry.image?.naturalWidth || 0;
+      const sh = isVideo ? entry.video?.videoHeight || 0 : entry.image?.naturalHeight || 0;
+      if (!src || !sw || !sh) return null;
+      if (isVideo && entry.video.readyState < 2) return null;
+      const c = document.createElement('canvas');
+      c.width = 96;
+      c.height = 54;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#18121e';
+      ctx.fillRect(0, 0, 96, 54);
+      const scale = Math.max(96 / sw, 54 / sh);
+      const dw = sw * scale;
+      const dh = sh * scale;
+      ctx.drawImage(src, (96 - dw) / 2, (54 - dh) / 2, dw, dh);
+      entry.thumb = c.toDataURL('image/jpeg', 0.72);
+      return entry.thumb;
+    } catch {
+      entry.thumb = null;
+      return null;
+    }
+  }
+
   _emitChanged() {
-    const framing = this.settings.state.media.framing;
-    const screens = Array.from({ length: SCREEN_COUNT }, (_, i) => {
-      const entry = this._resolveScreenEntry(i, framing);
-      return entry ? { id: entry.id, name: entry.name, kind: entry.kind } : null;
+    const screens = this.settings.state.screens;
+    const screenPayload = Array.from({ length: SCREEN_COUNT }, (_, i) => {
+      const entry = this._resolveScreenEntry(i);
+      return {
+        index: i,
+        title: `${i + 1}. ${SCREENS[i].name}`,
+        id: entry?.id ?? null,
+        name: entry?.name ?? null,
+        kind: entry?.kind ?? null,
+        thumb: this._thumbFor(entry),
+        power: screens.power[i] !== false,
+        volume: screens.volume[i],
+        muted: Boolean(screens.muted[i]),
+        framing: screens.framing[i] === 'whole' ? 'whole' : 'fill',
+      };
     });
     const posters = Array.from({ length: POSTER_COUNT }, (_, i) => {
       const id = this.posterIds[i];
       const entry = id ? this.media.get(id) : null;
-      return entry ? { id: entry.id, name: entry.name, kind: entry.kind } : null;
+      return {
+        index: i,
+        title: `Poster ${i + 1}`,
+        id: entry?.id ?? null,
+        name: entry?.name ?? null,
+        kind: entry?.kind ?? null,
+        thumb: this._thumbFor(entry),
+      };
     });
-    this.bus.emit('media:changed', { screens, posters, framing });
+    this.bus.emit('media:changed', {
+      screens: screenPayload,
+      posters,
+      framing: this.settings.state.media.framing,
+      master: {
+        soundOn: Boolean(this.settings.state.media.soundOn),
+        muted: Boolean(this.settings.state.media.muted),
+        volume: this.settings.state.media.volume,
+      },
+    });
   }
 
   _emitColors() {
-    const framing = this.settings.state.media.framing;
+    const screens = this.settings.state.screens;
     for (let i = 0; i < SCREEN_COUNT; i++) {
       const display = this.screenDisplays[i];
-      const entry = this._resolveScreenEntry(i, framing);
-      const color = entry?.avgColor || display.placeholderColor;
-      this.bus.emit('media:screenColor', { kind: 'screen', index: i, color });
+      const entry = this._resolveScreenEntry(i);
+      const powered = screens.power[i] !== false;
+      const color = entry?.avgColor || {
+        r: display.placeholderColor.r,
+        g: display.placeholderColor.g,
+        b: display.placeholderColor.b,
+      };
+      this.bus.emit('media:screenColor', {
+        kind: 'screen',
+        index: i,
+        color: powered ? color : { r: 0, g: 0, b: 0 },
+        power: powered,
+      });
     }
   }
 
@@ -542,12 +545,7 @@ export class MediaManager {
 
     if (register) {
       this.media.set(mediaId, entry);
-      if (entry.kind === 'video' && entry.video) {
-        const { soundOn, volume } = this.settings.state.media;
-        entry.video.volume = clamp(volume, 0, 1);
-        entry.video.muted = !soundOn;
-        if (soundOn && entry.video.paused) this._startVideo(entry.video);
-      }
+      this._syncVideoPlayback();
     }
     if (persist && !this._restoring) {
       const saved = await this.db.putFile({ id: mediaId, blob: file, name: entry.name, mime: file.type || '' });
@@ -620,39 +618,42 @@ export class MediaManager {
         );
       }
     }
-    if (register) this.media.set(mediaId, entry);
+    if (register) {
+      this.media.set(mediaId, entry);
+      this._syncVideoPlayback();
+    }
     return entry;
   }
 
   // -------------------------------------------------------------- placement
 
   _assignScreenInternal(index, mediaId) {
-    if (this.settings.state.media.framing === 'threeAcross') {
-      const row = Math.floor(index / 3);
-      for (let col = 0; col < 3; col++) this.screenIds[row * 3 + col] = mediaId;
+    if (this.mirrorRow) {
+      const row = MIRROR_ROWS[rowOf(index)] || [index];
+      for (const i of row) this.screenIds[i] = mediaId;
     } else {
       this.screenIds[index] = mediaId;
     }
   }
 
   _planScreenSlots(targetIndex, count, fillEmptyFirst) {
-    const framing = this.settings.state.media.framing;
-    if (framing === 'threeAcross') {
-      if (fillEmptyFirst) {
-        const rows = [0, 1, 2].filter((row) => [0, 1, 2].every((col) => !this.screenIds[row * 3 + col]));
-        const allRows = [...rows, 0, 1, 2];
-        const slots = [];
-        const seen = new Set();
-        for (const row of allRows) {
-          if (seen.has(row)) continue;
-          seen.add(row);
-          slots.push(row * 3);
-          if (slots.length >= 3) break;
-        }
-        return slots.slice(0, Math.min(count, 3));
+    if (this.mirrorRow) {
+      const firstOfRow = MIRROR_ROWS.map((row) => row[0]);
+      if (!fillEmptyFirst) {
+        const startRow = Math.max(0, rowOf(targetIndex));
+        return Array.from({ length: Math.min(count, MIRROR_ROWS.length) }, (_, k) => firstOfRow[(startRow + k) % MIRROR_ROWS.length]);
       }
-      const startRow = Math.floor(targetIndex / 3);
-      return Array.from({ length: Math.min(count, 3) }, (_, k) => ((startRow + k) % 3) * 3);
+      const emptyRows = MIRROR_ROWS.map((row, r) => (row.every((i) => !this.screenIds[i]) ? r : -1)).filter((r) => r >= 0);
+      const order = [...emptyRows, 0, 1, 2];
+      const seen = new Set();
+      const slots = [];
+      for (const r of order) {
+        if (seen.has(r)) continue;
+        seen.add(r);
+        slots.push(firstOfRow[r]);
+        if (slots.length >= 3) break;
+      }
+      return slots.slice(0, Math.min(count, MIRROR_ROWS.length));
     }
 
     if (!fillEmptyFirst) {
@@ -717,41 +718,55 @@ export class MediaManager {
     this._refreshDisplays(true);
   }
 
+  // ------------------------------------------------------ per-screen controls
+
+  setScreenPower(index, on) {
+    this.settings.set(`screens.power.${index}`, Boolean(on));
+  }
+
+  toggleScreenPower(index) {
+    this.setScreenPower(index, !this.settings.state.screens.power[index]);
+  }
+
+  setScreenVolume(index, value) {
+    this.settings.set(`screens.volume.${index}`, clamp(Number(value) || 0, 0, 1));
+  }
+
+  setScreenMuted(index, muted) {
+    this.settings.set(`screens.muted.${index}`, Boolean(muted));
+  }
+
+  setScreenFraming(index, framing) {
+    this.settings.set(`screens.framing.${index}`, framing === 'whole' ? 'whole' : 'fill');
+  }
+
   // -------------------------------------------------------------- public API
 
-  openPicker(target, { source = 'tap', fillEmptyFirst = false } = {}) {
-    const normalized = { kind: target.kind, index: target.index };
-    this.pendingPicker = { target: normalized, fillEmptyFirst };
-
-    const activation = navigator.userActivation;
-    const needsGesture = source === 'gaze' || (source !== 'ui' && activation && activation.isActive === false);
-    if (needsGesture) {
-      this.bus.emit('media:pickPrompt', {
-        target: normalized,
-        label: this._targetLabel(normalized),
-        fillEmptyFirst,
-      });
-      return;
+  openPicker(target = null, { fillEmptyFirst = false } = {}) {
+    if (target) {
+      this.pendingPicker = { target: { kind: target.kind, index: Number(target.index) || 0 }, fillEmptyFirst };
+    } else {
+      this.pendingPicker = this._autoPickerJob();
     }
     this._clickPicker();
   }
 
   openPanelPicker() {
-    const framing = this.settings.state.media.framing;
-    let start = 0;
-    if (framing === 'threeAcross') {
-      const emptyRow = [0, 1, 2].find((row) => [0, 1, 2].every((col) => !this.screenIds[row * 3 + col]));
-      start = (emptyRow ?? 0) * 3;
-    } else {
-      const empty = this.screenIds.findIndex((id) => !id);
-      start = empty >= 0 ? empty : 0;
+    this.openPicker(null, { fillEmptyFirst: true });
+  }
+
+  _autoPickerJob() {
+    if (this.mirrorRow) {
+      const emptyRow = MIRROR_ROWS.findIndex((row) => row.every((i) => !this.screenIds[i]));
+      const idx = MIRROR_ROWS[emptyRow >= 0 ? emptyRow : 0][0];
+      return { target: { kind: 'screen', index: idx }, fillEmptyFirst: true };
     }
-    this.openPicker({ kind: 'screen', index: start }, { source: 'ui', fillEmptyFirst: true });
+    const empty = this.screenIds.findIndex((id) => !id);
+    return { target: { kind: 'screen', index: empty >= 0 ? empty : 0 }, fillEmptyFirst: true };
   }
 
   _clickPicker() {
     if (!this.input || !this.pendingPicker) return;
-    this.bus.emit('media:pickPrompt', null);
     try {
       this.input.click();
     } catch (error) {
@@ -776,11 +791,12 @@ export class MediaManager {
       if (valid.length > 1) {
         this.bus.emit('ui:toast', { message: 'A poster holds one item — using the first file.', type: 'info' });
       }
-      await this._loadAndAssignPoster(target.index, valid[0].file);
+      await this._loadAndAssignPoster(clamp(target.index, 0, POSTER_COUNT - 1), valid[0].file);
       return;
     }
 
-    const slots = this._planScreenSlots(target.index, valid.length, fillEmptyFirst);
+    const index = clamp(Number(target.index) || 0, 0, SCREEN_COUNT - 1);
+    const slots = this._planScreenSlots(index, valid.length, fillEmptyFirst);
     const used = valid.slice(0, slots.length);
     const overflow = valid.length - used.length;
     let loaded = 0;
@@ -817,10 +833,9 @@ export class MediaManager {
     }
     if (overflow > 0) {
       this.bus.emit('ui:toast', {
-        message:
-          this.settings.state.media.framing === 'threeAcross'
-            ? 'Three-across mode uses one file per row, so only the first three were placed.'
-            : 'Only the first nine files were placed.',
+        message: this.mirrorRow
+          ? 'Mirror rows mode uses one file per row, so only the first three were placed.'
+          : 'Only the first nine files were placed.',
         type: 'info',
         duration: 5000,
       });
@@ -882,12 +897,11 @@ export class MediaManager {
       return;
     }
 
-    const framing = this.settings.state.media.framing;
-    if (framing === 'threeAcross') {
-      for (let row = 0; row < 3; row++) {
-        const id = unique[row % unique.length];
-        for (let col = 0; col < 3; col++) this.screenIds[row * 3 + col] = id;
-      }
+    if (this.mirrorRow) {
+      MIRROR_ROWS.forEach((row, r) => {
+        const id = unique[r % unique.length];
+        for (const i of row) this.screenIds[i] = id;
+      });
     } else {
       for (let i = 0; i < SCREEN_COUNT; i++) this.screenIds[i] = unique[i % unique.length];
     }
@@ -900,9 +914,9 @@ export class MediaManager {
   }
 
   clearScreen(index) {
-    if (this.settings.state.media.framing === 'threeAcross') {
-      const row = Math.floor(index / 3);
-      for (let col = 0; col < 3; col++) this.screenIds[row * 3 + col] = null;
+    if (this.mirrorRow) {
+      const row = MIRROR_ROWS[rowOf(index)] || [index];
+      for (const i of row) this.screenIds[i] = null;
     } else {
       this.screenIds[index] = null;
     }
@@ -930,7 +944,6 @@ export class MediaManager {
   /** Clear the room and wipe every saved file. Used by "Reset everything". */
   async destroyAll() {
     this.pendingPicker = null;
-    this.bus.emit('media:pickPrompt', null);
     this.clearEverything({ silent: true });
     try {
       await this.db.clearAll?.();
@@ -971,10 +984,11 @@ export class MediaManager {
     if (this._sampleTimer > 0) return;
     this._sampleTimer = SAMPLE_SECONDS;
 
-    const framing = this.settings.state.media.framing;
+    const screens = this.settings.state.screens;
     const activeEntries = new Set();
     for (let i = 0; i < SCREEN_COUNT; i++) {
-      const entry = this._resolveScreenEntry(i, framing);
+      if (screens.power[i] === false) continue;
+      const entry = this._resolveScreenEntry(i);
       if (entry?.kind === 'video' && this._sampleVideoColor(entry)) activeEntries.add(entry);
     }
     if (activeEntries.size) this._emitColors();
@@ -1031,22 +1045,54 @@ export class MediaManager {
     }
   }
 
-  _applyVideoAudio() {
-    const { soundOn, volume } = this.settings.state.media;
+  /**
+   * Per-screen volume x master volume. Videos stay muted until sound is switched on;
+   * a video only plays while at least one powered screen (or poster) shows it.
+   */
+  _syncVideoPlayback() {
+    const m = this.settings.state.media;
+    const s = this.settings.state.screens;
     for (const entry of this.media.values()) {
       if (entry.kind !== 'video' || !entry.video) continue;
-      entry.video.volume = clamp(volume, 0, 1);
-      entry.video.muted = !soundOn;
-      if (soundOn && entry.video.paused) this._startVideo(entry.video);
+      let anyVisible = false;
+      let audible = false;
+      let vol = 0;
+      const shownOnScreen = new Set();
+      for (let i = 0; i < SCREEN_COUNT; i++) {
+        if (this._resolveScreenEntry(i) !== entry) continue;
+        shownOnScreen.add(i);
+        if (s.power[i] === false) continue;
+        anyVisible = true;
+        if (m.soundOn && !m.muted && !s.muted[i]) {
+          audible = true;
+          vol = Math.max(vol, clamp(m.volume * clamp(s.volume[i], 0, 1), 0, 1));
+        }
+      }
+      if (this.posterIds.includes(entry.id)) {
+        anyVisible = true;
+        if (m.soundOn && !m.muted) {
+          audible = true;
+          vol = Math.max(vol, clamp(m.volume, 0, 1));
+        }
+      }
+      const video = entry.video;
+      video.muted = !audible;
+      video.volume = audible ? vol : clamp(m.volume, 0, 1);
+      if (anyVisible) {
+        if (video.paused) this._startVideo(video);
+      } else if (!video.paused) {
+        video.pause();
+      }
     }
   }
 
-  /** Retry playback of muted/autoplay-blocked videos after any user gesture. */
+  _applyVideoAudio() {
+    this._syncVideoPlayback();
+  }
+
+  /** Retry playback of autoplay-blocked videos after any user gesture. */
   unlockPlayback() {
-    this._applyVideoAudio();
-    for (const entry of this.media.values()) {
-      if (entry.kind === 'video' && entry.video && entry.video.paused) this._startVideo(entry.video);
-    }
+    this._syncVideoPlayback();
   }
 
   // ----------------------------------------------------------------- events
@@ -1064,92 +1110,60 @@ export class MediaManager {
     }
     this.input.addEventListener('change', () => {
       const files = this.input.files ? [...this.input.files] : [];
-      const job = this.pendingPicker;
+      const job = this.pendingPicker || this._autoPickerJob();
       this.pendingPicker = null;
       this.input.value = '';
-      if (files.length && job) this.handleFiles(files, job.target, { fillEmptyFirst: job.fillEmptyFirst });
-    });
-
-    this.bus.on('media:pickConfirm', () => {
-      if (this.pendingPicker) this._clickPicker();
-    });
-    this.bus.on('media:pickCancel', () => {
-      this.pendingPicker = null;
-      this.bus.emit('media:pickPrompt', null);
+      if (files.length) this.handleFiles(files, job.target, { fillEmptyFirst: Boolean(job.fillEmptyFirst) });
     });
 
     this.bus.on('settings:changed', ({ path }) => {
-      if (path === 'media.framing' || path === '*') this._refreshDisplays(true);
-      if (path === 'media.soundOn' || path === 'media.volume' || path === '*') this._applyVideoAudio();
+      if (!path) return;
+      if (path === '*' || path === 'media.framing' || path === 'layout' || path === 'screens') {
+        this._refreshDisplays(true);
+        return;
+      }
+      if (path.startsWith('screens.')) {
+        const [, field, idxRaw] = path.split('.');
+        const idx = Number(idxRaw);
+        if (field === 'power' && Number.isInteger(idx)) {
+          const d = this.screenDisplays[idx];
+          if (d) d.monitor.setPowered(this.settings.state.screens.power[idx] !== false);
+          this._syncVideoPlayback();
+          this._emitColors();
+          this._emitChanged();
+        } else if (field === 'framing' && Number.isInteger(idx)) {
+          this._applyToDisplay(this.screenDisplays[idx], this._resolveScreenEntry(idx), this._screenFit(idx), this.settings.state.screens.power[idx] !== false);
+          this._emitChanged();
+        } else if (field === 'volume' || field === 'muted') {
+          this._syncVideoPlayback();
+          this._emitChanged();
+        }
+        return;
+      }
+      if (path === 'media.soundOn' || path === 'media.volume' || path === 'media.muted') {
+        this._syncVideoPlayback();
+        this._emitChanged();
+      }
     });
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') this.unlockPlayback();
     });
 
-    this.canvas.addEventListener('dragover', (event) => this._onDragOver(event));
-    this.canvas.addEventListener('dragleave', (event) => {
-      if (!event.relatedTarget) this._resetDragVisual();
-    });
-    this.canvas.addEventListener('drop', (event) => this._onDrop(event));
+    // Files can only be added from main-menu rows: swallow drops elsewhere.
     window.addEventListener('dragover', (event) => {
       if (this._hasFiles(event)) event.preventDefault();
     });
     window.addEventListener('drop', (event) => {
-      if (this._hasFiles(event)) {
-        event.preventDefault();
-        this._resetDragVisual();
+      if (!this._hasFiles(event)) return;
+      event.preventDefault();
+      if (!event.defaultPrevented || !event.target?.closest?.('[data-drop-zone]')) {
+        this.bus.emit('ui:toast', { message: 'Open the main menu and drop files onto a monitor or poster row.', type: 'info', duration: 3200 });
       }
     });
   }
 
   _hasFiles(event) {
     return Array.from(event.dataTransfer?.types || []).includes('Files');
-  }
-
-  _raycastDisplay(clientX, clientY) {
-    if (document.body.classList.contains('vr-mode')) return null;
-    const rect = this.canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    this.raycaster.setFromCamera(ndc, this.cameraRig.camera);
-    const meshes = [...this.screenDisplays, ...this.posterDisplays].map((d) => d.mediaMesh);
-    const hits = this.raycaster.intersectObjects(meshes, false);
-    if (!hits.length) return null;
-    const info = hits[0].object.userData.display;
-    return info ? { kind: info.kind, index: info.index } : null;
-  }
-
-  _onDragOver(event) {
-    if (!this._hasFiles(event)) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
-    const target = this._raycastDisplay(event.clientX, event.clientY);
-    this._dropTarget = target;
-    this.canvas.classList.add('is-dragging');
-    this.canvas.classList.toggle('is-drop-target', Boolean(target));
-    this.bus.emit('pointer:move', { x: event.clientX, y: event.clientY, pointerType: 'mouse' });
-  }
-
-  _resetDragVisual() {
-    this._dropTarget = null;
-    this.canvas.classList.remove('is-dragging', 'is-drop-target');
-    this.bus.emit('pointer:leave');
-  }
-
-  _onDrop(event) {
-    if (!this._hasFiles(event)) return;
-    event.preventDefault();
-    const files = event.dataTransfer?.files ? [...event.dataTransfer.files] : [];
-    const target = this._raycastDisplay(event.clientX, event.clientY);
-    this._resetDragVisual();
-    if (!files.length) return;
-    if (!target) {
-      this.bus.emit('ui:toast', { message: 'Drop files onto a screen or poster to load them.', type: 'info' });
-      return;
-    }
-    this.handleFiles(files, target, {});
   }
 }
